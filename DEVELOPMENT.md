@@ -3,6 +3,21 @@
 How Downtimer works is described for users in the [README](README.md). This
 page is for building, changing and releasing it.
 
+## Before you start
+
+If you work on this project with an AI coding agent (Claude Code, Cursor, …),
+install the project's agent skills first:
+
+```sh
+make skills
+```
+
+This installs the [shadcn/ui skill](https://github.com/shadcn-ui/ui/tree/main/skills/shadcn)
+with the `skills` CLI (`npx skills`). It teaches the agent how to add and
+compose shadcn components the way `web/` uses them. `make dev` runs it for you
+the first time. The installed skills (`.agents/`, `.claude/skills/`) and
+`skills-lock.json` are not committed.
+
 ## Build
 
 The app is Go (standard library only). The dashboard in `web/` is React with

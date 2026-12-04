@@ -1,7 +1,7 @@
 # Build output (see README.md)
 *.exe
 
-# Outage CSVs and event logs written by the app
+# Event log written by the app (make dev, make run)
 logs/
 
 # GoReleaser output
@@ -13,3 +13,8 @@ internal/server/dist/*
 
 # OS generated files
 .DS_Store
+# AI agent skills, installed with make skills (see DEVELOPMENT.md), and local
+# Claude Code settings
+.agents/
+.claude/
+skills-lock.json

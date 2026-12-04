@@ -1,4 +1,4 @@
-.PHONY: dev run web test vet lint fmt check snapshot clean help
+.PHONY: dev run web skills test vet lint fmt check snapshot clean help
 
 # Extra flags for the app, e.g. make dev ARGS="-target 1.1.1.1 -interval 500"
 ARGS ?=
@@ -10,7 +10,16 @@ OPEN ?= --open
 help: ## Show this help
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-10s %s\n", $$1, $$2}'
 
-dev: ## Run the app with a hot-reloading dashboard at http://localhost:5173; logs go to ./logs
+# Installed by make skills; make dev installs them first if they are missing.
+SKILLS := .agents/skills/shadcn/SKILL.md
+
+skills: ## Install the AI coding agent skills for this project (shadcn/ui)
+	npx skills add shadcn-ui/ui --skill shadcn
+
+$(SKILLS):
+	$(MAKE) skills
+
+dev: | $(SKILLS) ## Run the app with a hot-reloading dashboard at http://localhost:5173; logs go to ./logs
 	pnpm --dir web install --frozen-lockfile
 	go build -o dist/dev/downtimer .
 	@# The app runs in the background, Vite in front; Ctrl+C stops both.
