@@ -5,7 +5,11 @@
 logs/
 
 # GoReleaser output
-dist/
+/dist/
+
+# Dashboard build (make web); .gitkeep stays so go:embed works without it
+internal/server/dist/*
+!internal/server/dist/.gitkeep
 
 # OS generated files
 .DS_Store

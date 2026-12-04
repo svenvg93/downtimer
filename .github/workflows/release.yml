@@ -22,6 +22,17 @@ jobs:
           go-version: stable
           cache: false # no dependencies, so nothing to cache
 
+      # GoReleaser builds the dashboard first (make web), which needs pnpm and Node.
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: web/package.json
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+
       - name: Test
         run: go test ./...
 

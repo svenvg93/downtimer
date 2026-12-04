@@ -17,18 +17,24 @@ See [HOW-TO-RUN.txt](HOW-TO-RUN.txt) for how to use it and the command-line opti
 
 ## Build
 
-Go, standard library only. From the repository root:
+The app is Go (standard library only). The dashboard in `web/` is React with
+[shadcn/ui](https://ui.shadcn.com), built with Vite into `internal/server/dist`
+and embedded in the exe. Building it needs Node 24 and pnpm. From the repository root:
 
 ```sh
-make dev     # run from source, dashboard at http://localhost:8787
+make web     # build the dashboard (run again after changing web/)
+make dev     # build the dashboard and run from source, dashboard at http://localhost:8787
+make web-dev # dashboard with hot reload at http://localhost:5173 (with make dev running)
 make test    # run the tests (with the race detector)
 make check   # vet, lint and test, the same as CI
 make help    # all targets
 ```
 
-To build the Windows exe by hand:
+Without `make web` the exe still builds and works, but the dashboard page only says
+that it was not built. To build the Windows exe by hand:
 
 ```powershell
+make web
 $env:GOOS='windows'; $env:GOARCH='amd64'; go build -trimpath -ldflags "-s -w" -o downtimer.exe .
 ```
 
@@ -55,4 +61,5 @@ uploading anything, run `goreleaser release --snapshot --clean`, which writes to
 | `internal/monitor/` | Ping loop, outage detection, CSV and event log, dashboard state |
 | `internal/ipcheck/` | External IP lookup and change tracking |
 | `internal/ping/` | Ping through the Windows ICMP API (no admin rights needed), or the system `ping` on macOS/Linux |
-| `internal/server/` | Dashboard web server and API (localhost only); `web/index.html` is embedded in the exe |
+| `internal/server/` | Dashboard web server and API (localhost only); embeds the built dashboard from `dist/` |
+| `web/` | The dashboard: React + shadcn/ui (`src/components/`), API types in `src/lib/api.ts` |

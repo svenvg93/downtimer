@@ -4,6 +4,7 @@ package server
 import (
 	"embed"
 	"encoding/json"
+	"io"
 	"io/fs"
 	"net"
 	"net/http"
@@ -15,8 +16,20 @@ import (
 	"github.com/svenvg93/downtimer/internal/monitor"
 )
 
-//go:embed web
-var webFiles embed.FS
+// dist is the dashboard built from web/ (make web). In a checkout where it was
+// not built it holds only .gitkeep, and the page says how to build it.
+//
+//go:embed all:dist
+var distFiles embed.FS
+
+const notBuiltPage = `<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Downtimer</title></head>
+<body style="font-family:system-ui,sans-serif;margin:40px">
+<h1>Dashboard not built</h1>
+<p>This build of Downtimer has no dashboard. Run <code>make web</code> (needs Node and pnpm), then build again.</p>
+<p>The API still works, for example <a href="/api/state">/api/state</a>.</p>
+</body></html>
+`
 
 // stateResponse is what /api/state returns: the monitor state plus the
 // external IP state and the app version.
@@ -29,17 +42,12 @@ type stateResponse struct {
 // New returns the dashboard and its API. A message on quit asks the app to stop;
 // the text is used as the note for an outage that is still going on.
 func New(mon *monitor.Monitor, ipc *ipcheck.Checker, version string, quit chan<- string) http.Handler {
-	static, err := fs.Sub(webFiles, "web")
-	if err != nil {
-		panic(err) // "web" is embedded at build time, so this cannot happen
-	}
-
 	mux := http.NewServeMux()
-	mux.Handle("GET /", http.FileServer(http.FS(static)))
+	mux.Handle("GET /", dashboard())
 
 	mux.HandleFunc("GET /api/state", func(w http.ResponseWriter, r *http.Request) {
 		window := 300 * time.Second
-		if v, err := strconv.Atoi(r.URL.Query().Get("window")); err == nil && v > 0 && v <= 7200 {
+		if v, err := strconv.Atoi(r.URL.Query().Get("window")); err == nil && v > 0 && v <= 7*24*3600 {
 			window = time.Duration(v) * time.Second
 		}
 		writeJSON(w, stateResponse{State: mon.State(window), ExternalIP: ipc.State(), Version: version})
@@ -88,6 +96,25 @@ func New(mon *monitor.Monitor, ipc *ipcheck.Checker, version string, quit chan<-
 	}))
 
 	return localOnly(mux)
+}
+
+// dashboard serves the built frontend, or a page that says it was not built.
+func dashboard() http.Handler {
+	static, err := fs.Sub(distFiles, "dist")
+	if err != nil {
+		panic(err) // "dist" is embedded at build time, so this cannot happen
+	}
+	if _, err := fs.Stat(static, "index.html"); err != nil {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path != "/" {
+				http.NotFound(w, r)
+				return
+			}
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			_, _ = io.WriteString(w, notBuiltPage)
+		})
+	}
+	return http.FileServer(http.FS(static))
 }
 
 // localOnly rejects requests whose Host header is not localhost (protects against DNS rebinding).

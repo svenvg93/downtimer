@@ -83,7 +83,7 @@ type Event struct {
 
 const (
 	maxSamples = 7200
-	maxEvents  = 500
+	maxEvents  = 2000
 	timeLayout = "2006-01-02 15:04:05.000"
 )
 
@@ -108,6 +108,7 @@ type Monitor struct {
 	pendingIP []*Outage // ended outages waiting for an external IP check
 
 	samples []Sample
+	history []bucket // one per minute, for long chart windows
 	outages []*Outage
 	events  []Event
 	current *Outage
@@ -233,7 +234,7 @@ func (m *Monitor) Reconfigure(cfg Config) {
 	m.Stop("Settings changed while down")
 	m.mu.Lock()
 	if cfg.Target != m.cfg.Target {
-		m.samples = nil
+		m.samples, m.history = nil, nil
 		m.sent, m.lost, m.rttSum, m.rttCount = 0, 0, 0, 0
 		m.rttMin, m.rttMax, m.lastRTT, m.lastErr = 0, 0, 0, ""
 		m.lastAt = time.Time{}
@@ -363,6 +364,7 @@ func sentence(s string) string {
 // ---------- bookkeeping (call with m.mu held) ----------
 
 func (m *Monitor) addSample(s Sample) {
+	m.addToHistory(s)
 	m.samples = append(m.samples, s)
 	if len(m.samples) > maxSamples {
 		m.samples = append([]Sample(nil), m.samples[len(m.samples)-maxSamples:]...)

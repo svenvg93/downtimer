@@ -44,7 +44,8 @@ type State struct {
 	TotalDownSec  float64      `json:"totalDownSec"`
 	MonitoringSec float64      `json:"monitoringSec"`
 	Current       *OutageJSON  `json:"current"`
-	Samples       []Sample     `json:"samples"`
+	Samples       []Sample     `json:"samples"` // raw pings, for windows up to rawWindowSec
+	History       []Bucket     `json:"history"` // summaries, for longer windows
 	Outages       []OutageJSON `json:"outages"`
 	Events        []EventJSON  `json:"events"`
 	CSVPath       string       `json:"csvPath"`
@@ -63,7 +64,8 @@ func toOutageJSON(o *Outage, now time.Time) OutageJSON {
 	return j
 }
 
-// State returns a snapshot with the samples of the last window, newest outages and events first.
+// State returns a snapshot with the pings of the last window (raw, or per period
+// for long windows), newest outages and events first.
 func (m *Monitor) State(window time.Duration) State {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -108,9 +110,18 @@ func (m *Monitor) State(window time.Duration) State {
 
 	from := now.Add(-window).UnixMilli()
 	s.Samples = []Sample{}
-	for _, smp := range m.samples {
-		if smp.T >= from {
-			s.Samples = append(s.Samples, smp)
+	s.History = []Bucket{}
+	// Raw pings when they cover the window and are not too many to draw,
+	// otherwise the per-minute history.
+	raw := window <= rawWindowSec*time.Second &&
+		window.Milliseconds()/int64(max(m.cfg.IntervalMs, 1)) <= maxSamples
+	if !raw {
+		s.History = historySince(m.history, from, window.Milliseconds())
+	} else {
+		for _, smp := range m.samples {
+			if smp.T >= from {
+				s.Samples = append(s.Samples, smp)
+			}
 		}
 	}
 	s.Outages = []OutageJSON{}
@@ -118,7 +129,7 @@ func (m *Monitor) State(window time.Duration) State {
 		s.Outages = append(s.Outages, toOutageJSON(m.outages[i], now))
 	}
 	s.Events = []EventJSON{}
-	for i := len(m.events) - 1; i >= 0 && len(s.Events) < 100; i-- {
+	for i := len(m.events) - 1; i >= 0 && len(s.Events) < 500; i-- {
 		e := m.events[i]
 		s.Events = append(s.Events, EventJSON{T: e.T.UnixMilli(), Level: e.Level, Msg: e.Msg})
 	}

@@ -17,7 +17,10 @@ What you see in the dashboard
 -----------------------------
   - Online / DOWN status, with a red banner and a running timer during an outage
   - Latency now, average, min/max, packet loss, number of outages, total downtime
-  - A latency chart (1 min / 5 min / 15 min / 1 hour) with timeouts and outages in red
+  - A latency chart (5 min up to 7 days) with timeouts and outages in red.
+    From 6 hours on, each point is the average of a few minutes; hover it
+    to see the min/max latency and how many pings were lost.
+    The chart history is kept while the app runs; closing the app clears it.
   - A table of every outage: start, end, duration, missed pings, reason
   - "Download CSV (Excel)" button for the outage table
   - The external (public) IP address of the connection, and a list of every
@@ -68,7 +71,9 @@ address like 8.8.8.8 or 1.1.1.1 to test the internet connection. Running two cop
 
 For developers: rebuilding the exe
 ----------------------------------
-The source code is at https://github.com/svenvg93/downtimer. From its root folder:
+The source code is at https://github.com/svenvg93/downtimer. Building the dashboard
+needs Node and pnpm. From its root folder:
 
   go test ./...
+  make web
   $env:GOOS='windows'; $env:GOARCH='amd64'; go build -trimpath -ldflags "-s -w" -o downtimer.exe .

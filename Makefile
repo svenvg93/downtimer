@@ -1,13 +1,20 @@
-.PHONY: dev test vet lint fmt check snapshot clean help
+.PHONY: dev web web-dev test vet lint fmt check snapshot clean help
 
 # Extra flags for the app, e.g. make dev ARGS="-target 1.1.1.1 -interval 500"
 ARGS ?=
 
 help: ## Show this help
-	@grep -E '^[a-z]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-10s %s\n", $$1, $$2}'
+	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-10s %s\n", $$1, $$2}'
 
-dev: ## Run the app from source (no build); logs go to ./logs
+dev: web ## Build the dashboard, then run the app from source; logs go to ./logs
 	go run . -logdir logs $(ARGS)
+
+web: ## Build the dashboard (web/) into internal/server/dist; needs Node and pnpm
+	pnpm --dir web install --frozen-lockfile
+	pnpm --dir web build
+
+web-dev: ## Dashboard with hot reload at http://localhost:5173 (run make dev alongside)
+	pnpm --dir web dev
 
 test: ## Run the tests with the race detector
 	go test -race ./...
@@ -30,3 +37,4 @@ snapshot: ## Local release build with GoReleaser (writes to dist/)
 
 clean: ## Remove build output and logs
 	rm -rf dist logs
+	find internal/server/dist -mindepth 1 ! -name .gitkeep -delete

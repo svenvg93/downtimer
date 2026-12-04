@@ -5,6 +5,11 @@ version: 2
 
 project_name: downtimer
 
+before:
+  hooks:
+    # Build the dashboard that the exe embeds (needs Node and pnpm).
+    - make web
+
 builds:
   - id: downtimer
     main: .

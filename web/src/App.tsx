@@ -1,0 +1,48 @@
+import { useEffect, useState } from "react"
+
+import { useDashboard } from "@/hooks/use-dashboard"
+import { AppHeader } from "@/components/app-header"
+import { EventLog } from "@/components/event-log"
+import { IPCard } from "@/components/ip-card"
+import { LatencyChart } from "@/components/latency-chart"
+import { OutagesCard } from "@/components/outages-card"
+import { SettingsCard } from "@/components/settings-card"
+import { StatTiles } from "@/components/stat-tiles"
+import { StatusBanner } from "@/components/status-banner"
+
+export function App() {
+  const [windowSec, setWindowSec] = useState(300)
+  const { state, offline, refresh } = useDashboard(windowSec)
+
+  useEffect(() => {
+    if (!state) return
+    document.title = (state.status === "down" ? "✖ DOWN – " : "") + "Downtimer"
+  }, [state])
+
+  return (
+    <div className="flex flex-col gap-4 px-6 pt-5 pb-10">
+      <AppHeader state={state} offline={offline} onChange={refresh} />
+      <StatusBanner state={state} offline={offline} />
+      <SettingsCard
+        config={state?.config}
+        running={offline ? undefined : state?.running}
+        onChange={refresh}
+      />
+      {state && (
+        <>
+          <StatTiles state={state} />
+          <LatencyChart
+            state={state}
+            windowSec={windowSec}
+            onWindowChange={setWindowSec}
+          />
+          <OutagesCard state={state} />
+          <IPCard ip={state.externalIp} onCheck={refresh} />
+          <EventLog events={state.events} />
+        </>
+      )}
+    </div>
+  )
+}
+
+export default App
