@@ -32,14 +32,14 @@ export function StatusBanner({
   return (
     <Alert
       variant="destructive"
-      className="border-destructive/50 bg-destructive/10 py-3"
+      className="border-destructive/50 bg-destructive/10"
     >
       <CircleXIcon />
-      <AlertTitle className="text-base font-semibold">
+      <AlertTitle>
         {state.config.target} is not reachable since {fmtTime(cur.start)} –{" "}
         {cur.reason}
       </AlertTitle>
-      <AlertAction className="top-1/2 -translate-y-1/2 text-xl font-semibold tabular-nums">
+      <AlertAction className="top-1/2 -translate-y-1/2 font-semibold tabular-nums">
         {fmtDur(cur.durationSec)}
       </AlertAction>
     </Alert>
