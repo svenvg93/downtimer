@@ -16,11 +16,11 @@ func TestIPCheckerDetectsChange(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		mu.Lock()
 		defer mu.Unlock()
-		w.Write([]byte(answer))
+		_, _ = w.Write([]byte(answer))
 	}))
 	defer srv.Close()
 	broken := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Write([]byte("<html>not an ip</html>"))
+		_, _ = w.Write([]byte("<html>not an ip</html>"))
 	}))
 	defer broken.Close()
 

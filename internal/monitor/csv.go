@@ -2,14 +2,18 @@ package monitor
 
 import (
 	"encoding/csv"
+	"errors"
 	"io"
+	"io/fs"
 	"os"
 	"strconv"
 	"time"
 )
 
-var csvHeader = []string{"#", "Target", "OutageStart", "OutageEnd", "DurationSeconds", "Duration", "MissedPings", "Reason", "Note",
-	"ExternalIPBefore", "ExternalIPAfter", "ExternalIPChanged"}
+var csvHeader = []string{
+	"#", "Target", "OutageStart", "OutageEnd", "DurationSeconds", "Duration", "MissedPings", "Reason", "Note",
+	"ExternalIPBefore", "ExternalIPAfter", "ExternalIPChanged",
+}
 
 func outageRow(o *Outage, now time.Time) []string {
 	end := "ongoing"
@@ -47,20 +51,22 @@ func newCSVWriter(w io.Writer) *csv.Writer {
 }
 
 // appendCSV adds one outage to the CSV file, with a header if the file is new.
-func (m *Monitor) appendCSV(o *Outage) error {
+func (m *Monitor) appendCSV(o *Outage) (err error) {
 	_, statErr := os.Stat(m.csvPath)
 	f, err := os.OpenFile(m.csvPath, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
 	if err != nil {
 		return err
 	}
-	defer f.Close()
-	w := newCSVWriter(f)
-	if os.IsNotExist(statErr) {
-		w.Write(csvHeader)
+	defer func() {
+		if cerr := f.Close(); err == nil {
+			err = cerr
+		}
+	}()
+	rows := [][]string{outageRow(o, time.Now())}
+	if errors.Is(statErr, fs.ErrNotExist) {
+		rows = append([][]string{csvHeader}, rows...)
 	}
-	w.Write(outageRow(o, time.Now()))
-	w.Flush()
-	return w.Error()
+	return newCSVWriter(f).WriteAll(rows)
 }
 
 // WriteAllCSV writes every outage of this session (including an ongoing one).
@@ -68,11 +74,9 @@ func (m *Monitor) WriteAllCSV(w io.Writer) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	now := time.Now()
-	cw := newCSVWriter(w)
-	cw.Write(csvHeader)
+	rows := [][]string{csvHeader}
 	for _, o := range m.outages {
-		cw.Write(outageRow(o, now))
+		rows = append(rows, outageRow(o, now))
 	}
-	cw.Flush()
-	return cw.Error()
+	return newCSVWriter(w).WriteAll(rows)
 }

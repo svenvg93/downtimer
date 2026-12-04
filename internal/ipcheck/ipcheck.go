@@ -151,7 +151,7 @@ func (c *Checker) lookup(ctx context.Context) (string, error) {
 		}
 		lastErr = err
 	}
-	return "", fmt.Errorf("no IP service reachable (%v)", lastErr)
+	return "", fmt.Errorf("no IP service reachable: %w", lastErr)
 }
 
 func (c *Checker) fetch(ctx context.Context, url string) (string, error) {
@@ -164,7 +164,7 @@ func (c *Checker) fetch(ctx context.Context, url string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }() // read-only: a close error changes nothing
 	if resp.StatusCode != http.StatusOK {
 		return "", fmt.Errorf("%s: HTTP %d", url, resp.StatusCode)
 	}

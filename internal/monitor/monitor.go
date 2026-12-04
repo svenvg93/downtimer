@@ -4,12 +4,16 @@ package monitor
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"io"
 	"net"
 	"os"
 	"path/filepath"
 	"sync"
 	"time"
+	"unicode"
+	"unicode/utf8"
 )
 
 // Pinger sends one ping and returns the round-trip time.
@@ -29,13 +33,13 @@ type Config struct {
 func (c Config) Validate() error {
 	switch {
 	case c.Target == "":
-		return fmt.Errorf("target is empty")
+		return errors.New("target is empty")
 	case c.IntervalMs < 100 || c.IntervalMs > 60000:
-		return fmt.Errorf("interval must be between 100 and 60000 ms")
+		return errors.New("interval must be between 100 and 60000 ms")
 	case c.TimeoutMs < 100 || c.TimeoutMs > 10000:
-		return fmt.Errorf("timeout must be between 100 and 10000 ms")
+		return errors.New("timeout must be between 100 and 10000 ms")
 	case c.FailThreshold < 1 || c.FailThreshold > 100:
-		return fmt.Errorf("fail threshold must be between 1 and 100")
+		return errors.New("fail threshold must be between 1 and 100")
 	}
 	return nil
 }
@@ -94,6 +98,14 @@ type Monitor struct {
 
 	csvPath string
 	logPath string
+	logFile *os.File
+	console io.Writer
+	logErr  bool // writing the event log failed; warned once
+
+	trackIP   bool      // the external IP check is on
+	onRecover func()    // called (without the lock) when an outage ends
+	extIP     string    // last known external IP
+	pendingIP []*Outage // ended outages waiting for an external IP check
 
 	samples []Sample
 	outages []*Outage
@@ -114,28 +126,53 @@ type Monitor struct {
 	monitoredBefore  time.Duration // monitoring time of earlier start/stop periods for this target
 	totalDownClosed  time.Duration
 	outagesForTarget int
-
-	// OnRecover is called (with the lock held, so it must not block) when an outage ends.
-	OnRecover func()
-	// ExternalIP returns the last known external IP and whether the IP check is on.
-	// Called with the lock held; it must not call back into the Monitor.
-	ExternalIP func() (ip string, enabled bool)
-
-	pendingIP []*Outage // ended outages waiting for an external IP check
 }
 
-// New returns a stopped Monitor that writes its CSV and event log to logDir.
-func New(cfg Config, p Pinger, logDir string) (*Monitor, error) {
-	if err := os.MkdirAll(logDir, 0o755); err != nil {
+// Options are the settings of a Monitor that cannot change while it runs.
+type Options struct {
+	LogDir  string    // folder for the outage CSV and the event log
+	Console io.Writer // also receives every event; nil means none
+
+	// TrackIP records the external IP before and after each outage. The IP
+	// comes from IPChecked, so call it after every external IP check.
+	TrackIP bool
+	// OnRecover is called when an outage ends, for example to check the
+	// external IP right away. It is called without the Monitor's lock held.
+	OnRecover func()
+}
+
+// New returns a stopped Monitor. Call Close when done with it.
+func New(cfg Config, p Pinger, opts Options) (*Monitor, error) {
+	if err := os.MkdirAll(opts.LogDir, 0o755); err != nil {
 		return nil, err
 	}
 	stamp := time.Now().Format("2006-01-02_15-04-05")
+	logPath := filepath.Join(opts.LogDir, "events_"+stamp+".log")
+	f, err := os.OpenFile(logPath, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
+	if err != nil {
+		return nil, err
+	}
+	console := opts.Console
+	if console == nil {
+		console = io.Discard
+	}
 	return &Monitor{
-		cfg:     cfg,
-		p:       p,
-		csvPath: filepath.Join(logDir, "outages_"+stamp+".csv"),
-		logPath: filepath.Join(logDir, "events_"+stamp+".log"),
+		cfg:       cfg,
+		p:         p,
+		csvPath:   filepath.Join(opts.LogDir, "outages_"+stamp+".csv"),
+		logPath:   logPath,
+		logFile:   f,
+		console:   console,
+		trackIP:   opts.TrackIP,
+		onRecover: opts.OnRecover,
 	}, nil
+}
+
+// Close closes the event log. Stop the monitor first.
+func (m *Monitor) Close() error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.logFile.Close()
 }
 
 // CSVPath returns the file outages are saved to.
@@ -221,7 +258,9 @@ func (m *Monitor) loop(cfg Config, stop, done chan struct{}) {
 			return
 		default:
 		}
-		m.record(cfg, start, rtt, err)
+		if m.record(cfg, start, rtt, err) && m.onRecover != nil {
+			m.onRecover()
+		}
 
 		wait := interval - time.Since(start)
 		if wait < 0 {
@@ -249,7 +288,8 @@ func (m *Monitor) pingOnce(target string, timeout time.Duration) (time.Duration,
 	return m.p.Ping(ip, timeout)
 }
 
-func (m *Monitor) record(cfg Config, at time.Time, rtt time.Duration, err error) {
+// record stores one ping result. It reports whether an outage ended.
+func (m *Monitor) record(cfg Config, at time.Time, rtt time.Duration, err error) (recovered bool) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	now := time.Now()
@@ -273,24 +313,23 @@ func (m *Monitor) record(cfg Config, at time.Time, rtt time.Duration, err error)
 			missed := m.current.Missed
 			m.closeOutage(now, "", true)
 			m.addEvent("up", fmt.Sprintf("OUTAGE ENDED - %s was down for %s (%d missed pings)", cfg.Target, fmtDur(d), missed))
-			if m.OnRecover != nil {
-				m.OnRecover()
-			}
+			recovered = true
 		}
 		m.failStreak = 0
-		return
+		return recovered
 	}
 
+	reason := sentence(err.Error())
 	m.lost++
-	m.lastErr = err.Error()
-	m.addSample(Sample{T: at.UnixMilli(), RTT: -1, Err: err.Error()})
+	m.lastErr = reason
+	m.addSample(Sample{T: at.UnixMilli(), RTT: -1, Err: reason})
 	m.failStreak++
 	if m.failStreak == 1 {
-		m.firstFail, m.firstFailErr = at, err.Error()
+		m.firstFail, m.firstFailErr = at, reason
 	}
 	if m.current != nil {
 		m.current.Missed = m.failStreak
-		return
+		return false
 	}
 	if m.failStreak >= cfg.FailThreshold {
 		m.outagesForTarget++
@@ -301,13 +340,24 @@ func (m *Monitor) record(cfg Config, at time.Time, rtt time.Duration, err error)
 			Missed: m.failStreak,
 			Reason: m.firstFailErr,
 		}
-		if ip, on := m.externalIP(); on {
-			m.current.IPBefore = ip
+		if m.trackIP {
+			m.current.IPBefore = m.extIP
 		}
 		m.outages = append(m.outages, m.current)
 		m.addEvent("down", fmt.Sprintf("OUTAGE STARTED - %s not reachable since %s (%s)",
 			cfg.Target, m.firstFail.Format("15:04:05.000"), m.firstFailErr))
 	}
+	return false
+}
+
+// sentence returns s with its first letter in upper case. Go error strings
+// start in lower case; the dashboard and the CSV show them as sentences.
+func sentence(s string) string {
+	r, n := utf8.DecodeRuneInString(s)
+	if r == utf8.RuneError {
+		return s
+	}
+	return string(unicode.ToUpper(r)) + s[n:]
 }
 
 // ---------- bookkeeping (call with m.mu held) ----------
@@ -333,18 +383,16 @@ func (m *Monitor) addEvent(level, msg string) {
 		m.events = m.events[len(m.events)-maxEvents:]
 	}
 	line := e.T.Format(timeLayout) + "  " + msg
-	fmt.Println(line)
-	if f, err := os.OpenFile(m.logPath, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644); err == nil {
-		fmt.Fprintln(f, line)
-		f.Close()
+	_, _ = fmt.Fprintln(m.console, line) // console output is best effort
+	if _, err := fmt.Fprintln(m.logFile, line); err != nil && !m.logErr {
+		m.logErr = true
+		m.warn("could not write to the event log: %v", err)
 	}
 }
 
-func (m *Monitor) externalIP() (string, bool) {
-	if m.ExternalIP == nil {
-		return "", false
-	}
-	return m.ExternalIP()
+// warn prints a problem with the log files on the console.
+func (m *Monitor) warn(format string, args ...any) {
+	_, _ = fmt.Fprintf(m.console, "WARNING: "+format+"\n", args...)
 }
 
 // closeOutage ends the current outage. With waitForIP (and the IP check on) the CSV row
@@ -355,29 +403,32 @@ func (m *Monitor) closeOutage(end time.Time, note string, waitForIP bool) {
 	o.Note = note
 	m.totalDownClosed += o.Duration(end)
 	m.current = nil
-	ip, on := m.externalIP()
-	if waitForIP && on {
+	if waitForIP && m.trackIP {
 		o.IPPending = true
 		m.pendingIP = append(m.pendingIP, o)
 		return
 	}
-	if on {
-		o.IPAfter = ip
+	if m.trackIP {
+		o.IPAfter = m.extIP
 	}
 	m.saveOutage(o)
 }
 
 func (m *Monitor) saveOutage(o *Outage) {
 	if err := m.appendCSV(o); err != nil {
-		fmt.Println("WARNING: could not write outage to CSV:", err)
+		m.warn("could not write outage to CSV: %v", err)
 	}
 }
 
-// IPChecked is called by the IP checker after every check. Outages that ended
-// before the check started get its result as their "IP after" and are saved.
+// IPChecked is called by the IP checker after every check. It updates the
+// known external IP, and outages that ended before the check started get its
+// result as their "IP after" and are saved.
 func (m *Monitor) IPChecked(started time.Time, ip string, ok bool) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if ok {
+		m.extIP = ip
+	}
 	keep := m.pendingIP[:0]
 	for _, o := range m.pendingIP {
 		if o.End.After(started) {
@@ -395,10 +446,9 @@ func (m *Monitor) IPChecked(started time.Time, ip string, ok bool) {
 
 // flushPendingIP saves waiting outages with the last known IP (call with m.mu held).
 func (m *Monitor) flushPendingIP() {
-	ip, _ := m.externalIP()
 	for _, o := range m.pendingIP {
 		o.IPPending = false
-		o.IPAfter = ip
+		o.IPAfter = m.extIP
 		m.saveOutage(o)
 	}
 	m.pendingIP = nil

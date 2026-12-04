@@ -30,6 +30,12 @@ import (
 var version = "dev"
 
 func main() {
+	if err := run(); err != nil {
+		fatal(err)
+	}
+}
+
+func run() error {
 	cfg := monitor.Config{}
 	flag.StringVar(&cfg.Target, "target", "8.8.8.8", "host or IP address to ping")
 	flag.IntVar(&cfg.IntervalMs, "interval", 1000, "time between pings in ms")
@@ -42,44 +48,56 @@ func main() {
 	flag.Parse()
 
 	if err := cfg.Validate(); err != nil {
-		fatal(err)
+		return err
 	}
-	p, err := ping.New()
-	if err != nil {
-		fatal(err)
-	}
-	defer p.Close()
-
-	mon, err := monitor.New(cfg, p, *logDir)
-	if err != nil {
-		fatal(err)
-	}
-
 	if *ipEvery < 0 {
 		*ipEvery = 0
 	}
 	if *ipEvery > 0 && *ipEvery < 10 {
 		*ipEvery = 10 // be polite to the free IP services
 	}
-	ipc := ipcheck.New(time.Duration(*ipEvery)*time.Second, ipcheck.DefaultServices, "downtimer/"+version, mon.Event)
-	mon.OnRecover = ipc.CheckSoon
-	mon.ExternalIP = ipc.Current
+
+	p, err := ping.New()
+	if err != nil {
+		return err
+	}
+	defer p.Close()
+
+	var ipc *ipcheck.Checker // set below; the monitor only calls it once it runs
+	mon, err := monitor.New(cfg, p, monitor.Options{
+		LogDir:    *logDir,
+		Console:   os.Stdout,
+		TrackIP:   *ipEvery > 0,
+		OnRecover: func() { ipc.CheckSoon() }, // the IP may have changed during the outage
+	})
+	if err != nil {
+		return err
+	}
+	defer func() { _ = mon.Close() }()
+
+	ipc = ipcheck.New(time.Duration(*ipEvery)*time.Second, ipcheck.DefaultServices, "downtimer/"+version, mon.Event)
 	ipc.OnChecked = mon.IPChecked
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
 
 	ln, err := net.Listen("tcp", "127.0.0.1:"+strconv.Itoa(*port))
 	if err != nil {
 		ln, err = net.Listen("tcp", "127.0.0.1:0") // port in use: pick a free one
 		if err != nil {
-			fatal(err)
+			return err
 		}
 	}
 	url := fmt.Sprintf("http://localhost:%d/", ln.Addr().(*net.TCPAddr).Port)
 
 	quit := make(chan string, 1)
-	srv := &http.Server{Handler: server.New(mon, ipc, version, quit)}
-	go srv.Serve(ln)
+	srv := &http.Server{
+		Handler:           server.New(mon, ipc, version, quit),
+		ReadHeaderTimeout: 10 * time.Second,
+	}
+	serveErr := make(chan error, 1)
+	go func() {
+		if err := srv.Serve(ln); !errors.Is(err, http.ErrServerClosed) {
+			serveErr <- err
+		}
+	}()
 
 	fmt.Println()
 	fmt.Println("  Downtimer " + version)
@@ -89,21 +107,31 @@ func main() {
 	fmt.Println("  Close this window or press Ctrl+C to stop.")
 	fmt.Println()
 
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
 	mon.Start()
 	go ipc.Run(ctx)
 	if !*noBrowser {
 		openBrowser(url)
 	}
 
-	sig := make(chan os.Signal, 1)
-	signal.Notify(sig, os.Interrupt, syscall.SIGTERM)
+	var runErr error
 	select {
-	case <-sig:
+	case <-ctx.Done():
 		mon.Stop("Still down when the app was closed")
 	case note := <-quit:
 		mon.Stop(note)
+	case runErr = <-serveErr:
+		mon.Stop("Still down when the dashboard server failed")
 	}
-	srv.Close()
+
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	if err := srv.Shutdown(shutdownCtx); err != nil && runErr == nil {
+		runErr = err
+	}
+	return runErr
 }
 
 func defaultLogDir() string {
@@ -137,10 +165,10 @@ func openBrowser(url string) {
 func fatal(err error) {
 	var pe *fs.PathError
 	if errors.As(err, &pe) {
-		err = fmt.Errorf("%s: %v", pe.Path, pe.Err)
+		err = fmt.Errorf("%s: %w", pe.Path, pe.Err)
 	}
 	fmt.Fprintln(os.Stderr, "Error:", err)
 	fmt.Fprintln(os.Stderr, "Press Enter to close.")
-	fmt.Scanln()
+	_, _ = fmt.Scanln() // keep the window open when started by double-clicking
 	os.Exit(1)
 }

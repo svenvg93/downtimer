@@ -4,6 +4,7 @@ package ping
 
 import (
 	"encoding/binary"
+	"errors"
 	"fmt"
 	"net"
 	"sync"
@@ -22,14 +23,15 @@ var (
 	procSendEcho    = iphlpapi.NewProc("IcmpSendEcho")
 )
 
-var icmpStatusText = map[uint32]string{
-	11002: "Destination net unreachable",
-	11003: "Destination host unreachable",
-	11004: "Destination protocol unreachable",
-	11005: "Destination port unreachable",
-	11010: "Request timed out",
-	11013: "TTL expired in transit",
-	11050: "General failure",
+// icmpStatusErr maps IP_STATUS codes to errors.
+var icmpStatusErr = map[uint32]error{
+	11002: errors.New("destination net unreachable"),
+	11003: errors.New("destination host unreachable"),
+	11004: errors.New("destination protocol unreachable"),
+	11005: errors.New("destination port unreachable"),
+	11010: ErrTimeout,
+	11013: errors.New("TTL expired in transit"),
+	11050: errors.New("general failure"),
 }
 
 // Pinger sends ICMP echo requests through the Windows ICMP helper API.
@@ -42,7 +44,7 @@ type Pinger struct {
 func New() (*Pinger, error) {
 	h, _, err := procCreateFile.Call()
 	if h == 0 || h == ^uintptr(0) {
-		return nil, fmt.Errorf("IcmpCreateFile failed: %v", err)
+		return nil, fmt.Errorf("IcmpCreateFile failed: %w", err)
 	}
 	return &Pinger{handle: h}, nil
 }
@@ -52,7 +54,7 @@ func (p *Pinger) Close() {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if p.handle != 0 {
-		procCloseHandle.Call(p.handle)
+		_, _, _ = procCloseHandle.Call(p.handle)
 		p.handle = 0
 	}
 }
@@ -90,22 +92,21 @@ func (p *Pinger) Ping(ip net.IP, timeout time.Duration) (time.Duration, error) {
 	elapsed := time.Since(start)
 
 	if n == 0 {
-		code := uint32(0)
-		if errno, ok := callErr.(syscall.Errno); ok {
-			code = uint32(errno)
+		var errno syscall.Errno
+		if errors.As(callErr, &errno) {
+			if e, ok := icmpStatusErr[uint32(errno)]; ok {
+				return 0, e
+			}
 		}
-		if txt, ok := icmpStatusText[code]; ok {
-			return 0, fmt.Errorf("%s", txt)
-		}
-		return 0, fmt.Errorf("ping failed (%v)", callErr)
+		return 0, fmt.Errorf("ping failed: %w", callErr)
 	}
 
 	// ICMP_ECHO_REPLY starts with: Address uint32, Status uint32, RoundTripTime uint32
 	status := binary.LittleEndian.Uint32(reply[4:8])
 	rtt := binary.LittleEndian.Uint32(reply[8:12])
 	if status != 0 {
-		if txt, ok := icmpStatusText[status]; ok {
-			return 0, fmt.Errorf("%s", txt)
+		if e, ok := icmpStatusErr[status]; ok {
+			return 0, e
 		}
 		return 0, fmt.Errorf("ICMP status %d", status)
 	}

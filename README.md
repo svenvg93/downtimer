@@ -21,7 +21,8 @@ Go, standard library only. From the repository root:
 
 ```sh
 make dev     # run from source, dashboard at http://localhost:8787
-make test    # run the tests
+make test    # run the tests (with the race detector)
+make check   # vet, lint and test, the same as CI
 make help    # all targets
 ```
 

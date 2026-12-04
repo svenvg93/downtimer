@@ -29,17 +29,18 @@ func (s *scriptPinger) Ping(net.IP, time.Duration) (time.Duration, error) {
 	if ok {
 		return 5 * time.Millisecond, nil
 	}
-	return 0, errors.New("Request timed out")
+	return 0, errors.New("request timed out")
 }
 
 func run(t *testing.T, threshold int, after bool, script []bool) (*Monitor, State) {
 	t.Helper()
 	dir := t.TempDir()
 	cfg := Config{Target: "10.0.0.1", IntervalMs: 100, TimeoutMs: 100, FailThreshold: threshold}
-	m, err := New(cfg, &scriptPinger{script: script, after: after}, dir)
+	m, err := New(cfg, &scriptPinger{script: script, after: after}, Options{LogDir: dir})
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(func() { _ = m.Close() })
 	m.Start()
 	time.Sleep(time.Duration(len(script)+3) * 100 * time.Millisecond)
 	st := m.State(time.Hour)
@@ -83,16 +84,15 @@ func TestThresholdIgnoresSingleLoss(t *testing.T) {
 
 func TestOutageCSVHasExternalIPs(t *testing.T) {
 	cfg := Config{Target: "10.0.0.1", IntervalMs: 100, TimeoutMs: 100, FailThreshold: 1}
-	m, err := New(cfg, &scriptPinger{}, t.TempDir())
+	m, err := New(cfg, &scriptPinger{}, Options{LogDir: t.TempDir(), TrackIP: true})
 	if err != nil {
 		t.Fatal(err)
 	}
-	var mu sync.Mutex
-	ip := "203.0.113.10"
-	m.ExternalIP = func() (string, bool) { mu.Lock(); defer mu.Unlock(); return ip, true }
+	t.Cleanup(func() { _ = m.Close() })
+	m.IPChecked(time.Now(), "203.0.113.10", true) // the IP before the outage
 
 	start := time.Now()
-	m.record(cfg, start, 0, errors.New("Request timed out"))       // outage starts, IP before = .10
+	m.record(cfg, start, 0, errors.New("request timed out"))       // outage starts, IP before = .10
 	m.record(cfg, start.Add(time.Second), 5*time.Millisecond, nil) // outage ends
 	if _, err := os.Stat(m.csvPath); err == nil {
 		t.Fatal("row written before the IP check finished")
@@ -106,9 +106,6 @@ func TestOutageCSVHasExternalIPs(t *testing.T) {
 		t.Fatal("an IP check that started during the outage was used")
 	}
 
-	mu.Lock()
-	ip = "198.51.100.7"
-	mu.Unlock()
 	m.IPChecked(time.Now(), "198.51.100.7", true)
 
 	csv, err := os.ReadFile(m.csvPath)
@@ -124,10 +121,14 @@ func TestOutageCSVHasExternalIPs(t *testing.T) {
 
 func TestPendingIPSavedOnStop(t *testing.T) {
 	cfg := Config{Target: "10.0.0.1", IntervalMs: 100, TimeoutMs: 100, FailThreshold: 1}
-	m, _ := New(cfg, &scriptPinger{after: true}, t.TempDir())
-	m.ExternalIP = func() (string, bool) { return "203.0.113.10", true }
+	m, err := New(cfg, &scriptPinger{after: true}, Options{LogDir: t.TempDir(), TrackIP: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = m.Close() })
+	m.IPChecked(time.Now(), "203.0.113.10", true)
 	m.Start()
-	m.record(cfg, time.Now(), 0, errors.New("Request timed out"))
+	m.record(cfg, time.Now(), 0, errors.New("request timed out"))
 	m.record(cfg, time.Now(), 5*time.Millisecond, nil)
 	m.Stop("stopped") // no IP check came: must still be saved
 	csv, _ := os.ReadFile(m.csvPath)
@@ -141,5 +142,37 @@ func TestOngoingOutageSavedOnStop(t *testing.T) {
 	csv, _ := os.ReadFile(filepath.Clean(m.csvPath))
 	if !strings.Contains(string(csv), ";stopped") {
 		t.Fatalf("ongoing outage not saved on stop:\n%s", csv)
+	}
+}
+
+func TestRecoverCallbackRunsWithoutLock(t *testing.T) {
+	cfg := Config{Target: "10.0.0.1", IntervalMs: 100, TimeoutMs: 100, FailThreshold: 1}
+	called := make(chan struct{}, 1)
+	var m *Monitor
+	m, err := New(cfg, &scriptPinger{script: []bool{false}, after: true}, Options{
+		LogDir: t.TempDir(),
+		OnRecover: func() {
+			m.Event("info", "recovered") // takes the lock: would deadlock if it were held
+			called <- struct{}{}
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = m.Close() })
+	m.Start()
+	defer m.Stop("stopped")
+	select {
+	case <-called:
+	case <-time.After(2 * time.Second):
+		t.Fatal("OnRecover was not called")
+	}
+}
+
+func TestSentence(t *testing.T) {
+	for in, want := range map[string]string{"request timed out": "Request timed out", "": "", "DNS lookup failed": "DNS lookup failed"} {
+		if got := sentence(in); got != want {
+			t.Errorf("sentence(%q) = %q, want %q", in, got, want)
+		}
 	}
 }
