@@ -22,7 +22,6 @@ jobs:
           go-version: stable
 
       - name: Test
-        working-directory: src
         run: go test ./...
 
       - uses: goreleaser/goreleaser-action@v6

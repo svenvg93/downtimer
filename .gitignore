@@ -1,4 +1,4 @@
-# Build output: build it from src (see HOW-TO-RUN.txt)
+# Build output (see README.md)
 *.exe
 
 # Outage CSVs and event logs written by the app

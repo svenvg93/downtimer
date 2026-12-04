@@ -7,7 +7,6 @@ project_name: downtimer
 
 builds:
   - id: downtimer
-    dir: src
     main: .
     binary: downtimer
     env:

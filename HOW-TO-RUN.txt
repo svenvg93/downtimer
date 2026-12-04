@@ -68,7 +68,7 @@ address like 8.8.8.8 or 1.1.1.1 to test the internet connection. Running two cop
 
 For developers: rebuilding the exe
 ----------------------------------
-The source code is in the "src" folder. From that folder:
+The source code is at https://github.com/svenvg93/downtimer. From its root folder:
 
   go test ./...
-  $env:GOOS='windows'; $env:GOARCH='amd64'; go build -trimpath -ldflags "-s -w" -o ..\downtimer.exe .
+  $env:GOOS='windows'; $env:GOARCH='amd64'; go build -trimpath -ldflags "-s -w" -o downtimer.exe .

@@ -17,12 +17,18 @@ See [HOW-TO-RUN.txt](HOW-TO-RUN.txt) for how to use it and the command-line opti
 
 ## Build
 
-The source is in `src/` (Go, standard library only).
+Go, standard library only. From the repository root:
+
+```sh
+make dev     # run from source, dashboard at http://localhost:8787
+make test    # run the tests
+make help    # all targets
+```
+
+To build the Windows exe by hand:
 
 ```powershell
-cd src
-go test ./...
-$env:GOOS='windows'; $env:GOARCH='amd64'; go build -trimpath -ldflags "-s -w" -o ..\downtimer.exe .
+$env:GOOS='windows'; $env:GOARCH='amd64'; go build -trimpath -ldflags "-s -w" -o downtimer.exe .
 ```
 
 ## Releasing
@@ -43,9 +49,9 @@ uploading anything, run `goreleaser release --snapshot --clean`, which writes to
 
 | File | What it does |
 |---|---|
-| `src/main.go` | Command-line options, local web server (localhost only), startup |
-| `src/monitor.go` | Ping loop, outage detection, CSV and event log |
-| `src/ipcheck.go` | External IP lookup and change tracking |
-| `src/ping_windows.go` | Ping through the Windows ICMP API (no admin rights needed) |
-| `src/ping_other.go` | Fallback for macOS/Linux using the system `ping` |
-| `src/web/index.html` | Dashboard, embedded in the exe |
+| `main.go` | Command-line options, local web server (localhost only), startup |
+| `monitor.go` | Ping loop, outage detection, CSV and event log |
+| `ipcheck.go` | External IP lookup and change tracking |
+| `ping_windows.go` | Ping through the Windows ICMP API (no admin rights needed) |
+| `ping_other.go` | Fallback for macOS/Linux using the system `ping` |
+| `web/index.html` | Dashboard, embedded in the exe |

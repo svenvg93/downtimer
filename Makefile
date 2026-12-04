@@ -7,16 +7,16 @@ help: ## Show this help
 	@grep -E '^[a-z]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-10s %s\n", $$1, $$2}'
 
 dev: ## Run the app from source (no build); logs go to ./logs
-	cd src && go run . -logdir ../logs $(ARGS)
+	go run . -logdir logs $(ARGS)
 
 test: ## Run the tests
-	cd src && go test ./...
+	go test ./...
 
 vet: ## Run go vet
-	cd src && go vet ./...
+	go vet ./...
 
 fmt: ## Format the Go source
-	cd src && gofmt -w .
+	gofmt -w .
 
 snapshot: ## Local release build with GoReleaser (writes to dist/)
 	goreleaser release --snapshot --clean
