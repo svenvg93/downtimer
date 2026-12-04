@@ -19,7 +19,12 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import { EmptyRow, ScrollBox } from "@/components/scroll-table"
+import {
+  cardBody,
+  EmptyRow,
+  fixedCard,
+  ScrollBox,
+} from "@/components/scroll-table"
 
 export function IPCard({
   ip,
@@ -41,7 +46,7 @@ export function IPCard({
   }
 
   return (
-    <Card>
+    <Card className={fixedCard}>
       <CardHeader>
         <CardTitle>External IP changes</CardTitle>
         <CardDescription>{info}</CardDescription>
@@ -57,8 +62,8 @@ export function IPCard({
           </Button>
         </CardAction>
       </CardHeader>
-      <CardContent>
-        <ScrollBox>
+      <CardContent className={cardBody}>
+        <ScrollBox fill>
           <Table className="tabular-nums">
             <TableHeader>
               <TableRow>

@@ -2,7 +2,7 @@ import { cn } from "@/lib/utils"
 import { fmtDateTime } from "@/lib/format"
 import type { LogEvent } from "@/lib/api"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { ScrollBox } from "@/components/scroll-table"
+import { cardBody, fixedCard, ScrollBox } from "@/components/scroll-table"
 
 const levelClass: Record<string, string> = {
   down: "font-semibold text-destructive",
@@ -12,12 +12,12 @@ const levelClass: Record<string, string> = {
 
 export function EventLog({ events }: { events: LogEvent[] }) {
   return (
-    <Card>
+    <Card className={fixedCard}>
       <CardHeader>
         <CardTitle>Event log</CardTitle>
       </CardHeader>
-      <CardContent>
-        <ScrollBox className="[&>[data-slot=scroll-area-viewport]]:max-h-64">
+      <CardContent className={cardBody}>
+        <ScrollBox fill>
           <ul className="flex flex-col pr-3 text-sm">
             {events.map((e, i) => (
               <li

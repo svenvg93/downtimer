@@ -37,8 +37,10 @@ export function App() {
             onWindowChange={setWindowSec}
           />
           <OutagesCard state={state} />
-          <IPCard ip={state.externalIp} onCheck={refresh} />
-          <EventLog events={state.events} />
+          <div className="grid gap-4 lg:grid-cols-2">
+            <IPCard ip={state.externalIp} onCheck={refresh} />
+            <EventLog events={state.events} />
+          </div>
         </>
       )}
     </div>
