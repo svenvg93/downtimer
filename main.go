@@ -36,7 +36,8 @@ func run() error {
 	flag.IntVar(&cfg.IntervalMs, "interval", 1000, "time between pings in ms")
 	flag.IntVar(&cfg.TimeoutMs, "timeout", 1000, "wait this long (ms) for a reply before it counts as a timeout")
 	flag.IntVar(&cfg.FailThreshold, "threshold", 1, "timeouts in a row before it counts as an outage")
-	port := flag.Int("port", 8787, "port for the dashboard (localhost only)")
+	port := flag.Int("port", 8787, "port for the dashboard")
+	lan := flag.Bool("lan", false, "also let other devices on your network open the dashboard (there is no login)")
 	logDir := flag.String("logdir", defaultLogDir(), "folder for the event log")
 	ipEvery := flag.Int("ipcheck", 60, "check the external IP address every N seconds (0 = off)")
 	noBrowser := flag.Bool("no-browser", false, "do not open the dashboard in the browser")
@@ -73,18 +74,23 @@ func run() error {
 	ipc = ipcheck.New(time.Duration(*ipEvery)*time.Second, ipcheck.DefaultServices, "downtimer/"+version, mon.Event)
 	ipc.OnChecked = mon.IPChecked
 
-	ln, err := net.Listen("tcp", "127.0.0.1:"+strconv.Itoa(*port))
+	host := "127.0.0.1" // this computer only
+	if *lan {
+		host = "" // every network interface
+	}
+	ln, err := net.Listen("tcp", net.JoinHostPort(host, strconv.Itoa(*port)))
 	if err != nil {
-		ln, err = net.Listen("tcp", "127.0.0.1:0") // port in use: pick a free one
+		ln, err = net.Listen("tcp", net.JoinHostPort(host, "0")) // port in use: pick a free one
 		if err != nil {
 			return err
 		}
 	}
-	url := fmt.Sprintf("http://localhost:%d/", ln.Addr().(*net.TCPAddr).Port)
+	listenPort := ln.Addr().(*net.TCPAddr).Port
+	url := fmt.Sprintf("http://localhost:%d/", listenPort)
 
 	quit := make(chan string, 1)
 	srv := &http.Server{
-		Handler:           server.New(mon, ipc, version, quit),
+		Handler:           server.New(mon, ipc, version, quit, *lan),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 	serveErr := make(chan error, 1)
@@ -97,6 +103,12 @@ func run() error {
 	fmt.Println()
 	fmt.Println("  Downtimer " + version)
 	fmt.Println("  Dashboard : " + url)
+	if *lan {
+		for _, u := range networkURLs(listenPort) {
+			fmt.Println("  Network   : " + u)
+		}
+		fmt.Println("  Other devices on your network can open the dashboard; it has no login.")
+	}
 	fmt.Println("  Events    : " + mon.LogPath())
 	fmt.Println("  Close this window or press Ctrl+C to stop.")
 	fmt.Println()
@@ -126,4 +138,35 @@ func run() error {
 		runErr = err
 	}
 	return runErr
+}
+
+// networkURLs returns the dashboard address for each IPv4 address this
+// computer has on a network, for use from other devices with -lan.
+func networkURLs(port int) []string {
+	ifaces, err := net.Interfaces()
+	if err != nil {
+		return nil
+	}
+	var urls []string
+	for _, iface := range ifaces {
+		if iface.Flags&net.FlagUp == 0 || iface.Flags&net.FlagLoopback != 0 {
+			continue
+		}
+		addrs, err := iface.Addrs()
+		if err != nil {
+			continue
+		}
+		for _, a := range addrs {
+			ipnet, ok := a.(*net.IPNet)
+			if !ok {
+				continue
+			}
+			ip := ipnet.IP.To4()
+			if ip == nil || ip.IsLinkLocalUnicast() {
+				continue // IPv6 and self-assigned addresses are rarely what you want to type
+			}
+			urls = append(urls, fmt.Sprintf("http://%s:%d/", ip, port))
+		}
+	}
+	return urls
 }

@@ -1,4 +1,5 @@
-// Package server serves the dashboard and its JSON API on localhost.
+// Package server serves the dashboard and its JSON API, on localhost or (with
+// lan) also to other devices on the network.
 package server
 
 import (
@@ -40,8 +41,9 @@ type stateResponse struct {
 }
 
 // New returns the dashboard and its API. A message on quit asks the app to stop;
-// the text is used as the note for an outage that is still going on.
-func New(mon *monitor.Monitor, ipc *ipcheck.Checker, version string, quit chan<- string) http.Handler {
+// the text is used as the note for an outage that is still going on. With lan,
+// other devices on the network may use it too, by IP address.
+func New(mon *monitor.Monitor, ipc *ipcheck.Checker, version string, quit chan<- string, lan bool) http.Handler {
 	mux := http.NewServeMux()
 	mux.Handle("GET /", dashboard())
 
@@ -87,7 +89,7 @@ func New(mon *monitor.Monitor, ipc *ipcheck.Checker, version string, quit chan<-
 		}
 	}))
 
-	return localOnly(mux)
+	return checkHost(mux, lan)
 }
 
 // dashboard serves the built frontend, or a page that says it was not built.
@@ -109,14 +111,19 @@ func dashboard() http.Handler {
 	return http.FileServer(http.FS(static))
 }
 
-// localOnly rejects requests whose Host header is not localhost (protects against DNS rebinding).
-func localOnly(next http.Handler) http.Handler {
+// checkHost rejects requests whose Host header is not localhost, which protects
+// against DNS rebinding: a website whose name points to 127.0.0.1 still sends its
+// own name. With lan, an IP address is allowed too, so other devices can use
+// http://<ip>:<port>/; a rebinding attack can't send a bare IP as its name.
+func checkHost(next http.Handler, lan bool) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		host := r.Host
 		if h, _, err := net.SplitHostPort(host); err == nil {
 			host = h
 		}
-		if host != "localhost" && host != "127.0.0.1" {
+		ok := host == "localhost" || host == "127.0.0.1" ||
+			(lan && net.ParseIP(strings.Trim(host, "[]")) != nil)
+		if !ok {
 			http.Error(w, "forbidden", http.StatusForbidden)
 			return
 		}

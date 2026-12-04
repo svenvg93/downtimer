@@ -68,5 +68,5 @@ uploading anything, run `make snapshot`, which writes to `dist/`.
 | `internal/monitor/` | Ping loop, outage detection, event log, dashboard state and chart history |
 | `internal/ipcheck/` | External IP lookup and change tracking |
 | `internal/ping/` | Ping through the Windows ICMP API (no admin rights needed), or the system `ping` on macOS/Linux |
-| `internal/server/` | Dashboard web server and API (localhost only); embeds the built dashboard from `dist/` |
+| `internal/server/` | Dashboard web server and API (localhost only, or also by IP address with `-lan`); embeds the built dashboard from `dist/` |
 | `web/` | The dashboard: React + shadcn/ui (`src/components/`), API types in `src/lib/api.ts` |

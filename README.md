@@ -13,6 +13,28 @@ your connection as) and notes every time it changes.
 - Works on Windows, Mac and Linux
 - No installation and no administrator rights needed
 - Everything stays on your computer; the dashboard is only visible to you
+  (unless you choose to open it to your home network)
+
+## Made for one job, on your own computer
+
+Downtimer is a purpose-built tool with one job: checking how stable your
+connection is and noting when your public (WAN) IP address changes. It is not a
+general network monitoring system.
+
+The dashboard is meant for local access. Normally it is reachable only from the
+computer Downtimer runs on (`localhost`), not from other devices on your
+network or from the internet. Because of that it has **no login, passwords or
+other access control**: anyone who can use your computer can open the
+dashboard, change the settings and stop the app.
+
+If you want to look at it from another computer or phone on your own home
+network, you can turn that on with `-lan` (see
+[Opening the dashboard from another device](#opening-the-dashboard-from-another-device)).
+Then the same goes for everyone on that network.
+
+Don't make it reachable from the internet, for example with port forwarding, a
+reverse proxy or a tunnel. It was not built for that and has no protection for
+it.
 
 ## Getting started
 
@@ -200,6 +222,28 @@ missed replies in a row as an outage:
 | `-port` | Port of the dashboard address | `8787` |
 | `-logdir` | Folder for the event log | `logs` next to the app |
 | `-no-browser` | Don't open the browser when starting | |
+| `-lan` | Also let other devices on your network open the dashboard (no login!) | off |
+
+### Opening the dashboard from another device
+
+Start Downtimer with `-lan` to open the dashboard from another computer, tablet
+or phone on the same network, for example:
+
+```sh
+./downtimer -lan          # Mac and Linux
+.\downtimer.exe -lan      # Windows
+```
+
+The app's window then also lists **Network** addresses, such as
+`http://192.168.1.20:8787/`. Open one of those on the other device. Use the
+address with the numbers; a computer name won't work.
+
+The first time, Windows (and macOS, if its firewall is on) asks whether to allow
+Downtimer on the network. Allow it for **private** networks only.
+
+> Anyone on the same network can then open the dashboard, change the settings
+> and close the app, because there is no login. Only use `-lan` on a network you
+> trust, such as your home network, never on public Wi-Fi.
 
 ## For developers
 

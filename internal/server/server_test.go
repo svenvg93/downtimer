@@ -17,7 +17,7 @@ type okPinger struct{}
 
 func (okPinger) Ping(net.IP, time.Duration) (time.Duration, error) { return time.Millisecond, nil }
 
-func newTestHandler(t *testing.T) (http.Handler, chan string) {
+func newTestHandler(t *testing.T, lan bool) (http.Handler, chan string) {
 	t.Helper()
 	cfg := monitor.Config{Target: "10.0.0.1", IntervalMs: 1000, TimeoutMs: 1000, FailThreshold: 1}
 	mon, err := monitor.New(cfg, okPinger{}, monitor.Options{LogDir: t.TempDir()})
@@ -27,7 +27,7 @@ func newTestHandler(t *testing.T) (http.Handler, chan string) {
 	t.Cleanup(func() { _ = mon.Close() })
 	ipc := ipcheck.New(0, nil, "test", mon.Event)
 	quit := make(chan string, 1)
-	return New(mon, ipc, "v9.9.9", quit), quit
+	return New(mon, ipc, "v9.9.9", quit, lan), quit
 }
 
 func do(h http.Handler, method, host, path string, header bool) *httptest.ResponseRecorder {
@@ -41,7 +41,7 @@ func do(h http.Handler, method, host, path string, header bool) *httptest.Respon
 }
 
 func TestAccessRules(t *testing.T) {
-	h, quit := newTestHandler(t)
+	h, quit := newTestHandler(t, false)
 	cases := []struct {
 		name, method, host, path string
 		header                   bool
@@ -67,7 +67,7 @@ func TestAccessRules(t *testing.T) {
 }
 
 func TestStateIncludesIPAndVersion(t *testing.T) {
-	h, _ := newTestHandler(t)
+	h, _ := newTestHandler(t, false)
 	w := do(h, "GET", "localhost", "/api/state", false)
 	var st map[string]any
 	if err := json.Unmarshal(w.Body.Bytes(), &st); err != nil {
@@ -85,12 +85,37 @@ func TestStateIncludesIPAndVersion(t *testing.T) {
 }
 
 func TestConfigRejectsInvalidSettings(t *testing.T) {
-	h, _ := newTestHandler(t)
+	h, _ := newTestHandler(t, false)
 	r := httptest.NewRequest("POST", "http://localhost/api/config", strings.NewReader(`{"target":" ","intervalMs":1000,"timeoutMs":1000,"failThreshold":1}`))
 	r.Header.Set("X-Downtimer", "1")
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, r)
 	if w.Code != http.StatusBadRequest || !strings.Contains(w.Body.String(), "target is empty") {
 		t.Fatalf("got %d %q, want 400 target is empty", w.Code, w.Body.String())
+	}
+}
+
+func TestLANAccess(t *testing.T) {
+	cases := []struct {
+		name, host string
+		lan        bool
+		want       int
+	}{
+		{"local only: IP address refused", "192.168.1.20:8787", false, http.StatusForbidden},
+		{"lan: localhost", "localhost:8787", true, http.StatusOK},
+		{"lan: IPv4 address", "192.168.1.20:8787", true, http.StatusOK},
+		{"lan: IPv6 address", "[fe80::1]:8787", true, http.StatusOK},
+		{"lan: other name (DNS rebinding)", "evil.example:8787", true, http.StatusForbidden},
+	}
+	for _, c := range cases {
+		h, _ := newTestHandler(t, c.lan)
+		if got := do(h, "GET", c.host, "/api/state", false).Code; got != c.want {
+			t.Errorf("%s: GET /api/state = %d, want %d", c.name, got, c.want)
+		}
+	}
+	// The custom header is still needed to change anything, also from the network.
+	h, _ := newTestHandler(t, true)
+	if got := do(h, "POST", "192.168.1.20:8787", "/api/stop", false).Code; got != http.StatusForbidden {
+		t.Errorf("lan: POST without header = %d, want %d", got, http.StatusForbidden)
 	}
 }
