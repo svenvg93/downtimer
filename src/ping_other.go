@@ -7,6 +7,7 @@ import (
 	"net"
 	"os/exec"
 	"regexp"
+	"runtime"
 	"strconv"
 	"time"
 )
@@ -21,12 +22,29 @@ func (execPinger) Close() {}
 
 var rttRe = regexp.MustCompile(`time[=<]([\d.]+) ?ms`)
 
-func (execPinger) Ping(ip net.IP, timeout time.Duration) (time.Duration, error) {
-	secs := int(timeout.Seconds())
-	if secs < 1 {
-		secs = 1
+// pingArgs builds the arguments for one ping. The unit of -W differs per OS:
+// milliseconds on macOS/BSD, whole seconds on Linux.
+func pingArgs(goos string, ip net.IP, timeout time.Duration) []string {
+	var wait string
+	switch goos {
+	case "darwin", "freebsd", "netbsd", "openbsd", "dragonfly":
+		ms := timeout.Milliseconds()
+		if ms < 1 {
+			ms = 1
+		}
+		wait = strconv.FormatInt(ms, 10)
+	default:
+		secs := int((timeout + time.Second - 1) / time.Second) // round up
+		if secs < 1 {
+			secs = 1
+		}
+		wait = strconv.Itoa(secs)
 	}
-	out, err := exec.Command("ping", "-c", "1", "-W", strconv.Itoa(secs), ip.String()).CombinedOutput()
+	return []string{"-c", "1", "-W", wait, ip.String()}
+}
+
+func (execPinger) Ping(ip net.IP, timeout time.Duration) (time.Duration, error) {
+	out, err := exec.Command("ping", pingArgs(runtime.GOOS, ip, timeout)...).CombinedOutput()
 	if err != nil {
 		return 0, fmt.Errorf("Request timed out")
 	}
