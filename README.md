@@ -25,6 +25,22 @@ go test ./...
 $env:GOOS='windows'; $env:GOARCH='amd64'; go build -trimpath -ldflags "-s -w" -o ..\downtimer.exe .
 ```
 
+## Releasing
+
+Releases are built automatically by [GoReleaser](https://goreleaser.com) in
+GitHub Actions (`.github/workflows/release.yml`, config in `.goreleaser.yaml`).
+
+1. On GitHub go to **Releases → Draft a new release**.
+2. Create a new tag such as `v1.0.0`, write the release notes and click **Publish release**.
+3. The workflow runs the tests and builds the exe, with the version built in. It then
+   attaches `downtimer_<version>_windows_amd64.zip` (and `arm64`) plus `checksums.txt`
+   to that release.
+
+The exe itself is never committed. To try the release build locally without
+uploading anything, run `goreleaser release --snapshot --clean`, which writes to `dist/`.
+
+## Source files
+
 | File | What it does |
 |---|---|
 | `src/main.go` | Command-line options, local web server (localhost only), startup |

@@ -502,6 +502,7 @@ type State struct {
 	Samples       []Sample     `json:"samples"`
 	Outages       []OutageJSON `json:"outages"`
 	Events        []EventJSON  `json:"events"`
+	Version       string       `json:"version"`
 	CSVPath       string       `json:"csvPath"`
 	LogPath       string       `json:"logPath"`
 	ExternalIP    IPState      `json:"externalIp"`

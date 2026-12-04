@@ -1,0 +1,47 @@
+# GoReleaser config for Downtimer. Runs from .github/workflows/release.yml
+# when a release is published on GitHub. Test locally (no upload) with:
+#   goreleaser release --snapshot --clean
+version: 2
+
+project_name: downtimer
+
+builds:
+  - id: downtimer
+    dir: src
+    main: .
+    binary: downtimer
+    env:
+      - CGO_ENABLED=0
+    goos:
+      - windows
+    goarch:
+      - amd64
+      - arm64
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w -X main.version={{ .Version }}
+
+archives:
+  - id: downtimer
+    formats: [zip]
+    # e.g. downtimer_1.2.0_windows_amd64.zip
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    files:
+      - HOW-TO-RUN.txt
+      - README.md
+
+checksum:
+  name_template: checksums.txt
+
+changelog:
+  sort: asc
+  filters:
+    exclude:
+      - "^docs:"
+      - "^test:"
+
+release:
+  # The release is created by hand on GitHub; GoReleaser only adds the files
+  # and keeps the title and notes you wrote.
+  mode: keep-existing

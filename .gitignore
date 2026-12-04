@@ -3,3 +3,6 @@
 
 # Outage CSVs and event logs written by the app
 logs/
+
+# GoReleaser output
+dist/

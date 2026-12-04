@@ -96,7 +96,7 @@
 <body>
 <div class="wrap">
   <header>
-    <h1>Downtimer</h1>
+    <h1>Downtimer <span class="target-name" id="hdr-version"></span></h1>
     <span class="target-name" id="hdr-target"></span>
     <span class="pill" id="pill"><span class="dot"></span><span id="pill-text">Connecting…</span></span>
     <span class="spacer"></span>
@@ -234,6 +234,7 @@ function showOffline() {
 function render() {
   const s = state;
   $('hdr-target').textContent = s.config.target;
+  $('hdr-version').textContent = s.version;
   document.title = (s.status === 'down' ? '✖ DOWN – ' : '') + s.config.target + ' – Downtimer';
 
   const labels = { up: 'Online', down: 'DOWN', stopped: 'Stopped', waiting: 'Starting…', unstable: 'Online – packet lost' };

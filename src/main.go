@@ -24,6 +24,9 @@ import (
 //go:embed web
 var webFiles embed.FS
 
+// version is set at build time by GoReleaser (-X main.version=...).
+var version = "dev"
+
 func main() {
 	cfg := Config{}
 	flag.StringVar(&cfg.Target, "target", "8.8.8.8", "host or IP address to ping")
@@ -77,7 +80,7 @@ func main() {
 	go srv.Serve(ln)
 
 	fmt.Println()
-	fmt.Println("  Downtimer")
+	fmt.Println("  Downtimer " + version)
 	fmt.Println("  Dashboard : " + url)
 	fmt.Println("  Outages   : " + mon.csvPath)
 	fmt.Println("  Events    : " + mon.logPath)
@@ -113,6 +116,7 @@ func newHandler(mon *Monitor, ipc *IPChecker, quit chan<- string) http.Handler {
 		}
 		st := mon.State(window)
 		st.ExternalIP = ipc.State()
+		st.Version = version
 		writeJSON(w, st)
 	})
 

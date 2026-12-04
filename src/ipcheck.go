@@ -151,7 +151,7 @@ func (c *IPChecker) fetch(ctx context.Context, url string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	req.Header.Set("User-Agent", "downtimer")
+	req.Header.Set("User-Agent", "downtimer/"+version)
 	resp, err := c.client.Do(req)
 	if err != nil {
 		return "", err
