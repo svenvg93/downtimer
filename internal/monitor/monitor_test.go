@@ -101,7 +101,9 @@ func TestOutageCSVHasExternalIPs(t *testing.T) {
 		t.Fatal("outage should be waiting for the IP check")
 	}
 
-	m.IPChecked(start, "203.0.113.10", true) // a check that started before the outage ended: ignored
+	// A check that started before the outage ended is ignored. Use a time clearly
+	// before the end: Windows' clock is too coarse to tell start and end apart.
+	m.IPChecked(start.Add(-time.Second), "203.0.113.10", true)
 	if _, err := os.Stat(m.csvPath); err == nil {
 		t.Fatal("an IP check that started during the outage was used")
 	}
