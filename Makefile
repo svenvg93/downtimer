@@ -3,7 +3,7 @@
 # Extra flags for the app, e.g. make dev ARGS="-target 1.1.1.1 -interval 500"
 ARGS ?=
 # Port of the app's API and built-in dashboard; the dev dashboard proxies to it.
-PORT ?= 8787
+PORT ?= 8080
 # make dev OPEN= starts without opening a browser.
 OPEN ?= --open
 
@@ -18,7 +18,7 @@ dev: ## Run the app with a hot-reloading dashboard at http://localhost:5173; log
 	trap 'kill $$app 2>/dev/null; wait $$app' EXIT INT TERM; \
 	DOWNTIMER_PORT=$(PORT) pnpm --dir web dev $(OPEN)
 
-run: web ## Build the dashboard into the app and run it like a release (http://localhost:8787)
+run: web ## Build the dashboard into the app and run it like a release (http://localhost:8080)
 	go run . -logdir logs -port $(PORT) $(ARGS)
 
 web: ## Build the dashboard (web/) into internal/server/dist; needs Node and pnpm

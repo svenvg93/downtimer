@@ -18,7 +18,7 @@ repository root:
 ```sh
 make dev     # run from source; the dashboard opens at http://localhost:5173 and
              # reloads on every change in web/ (restart for Go changes)
-make run     # build the dashboard into the app and run it like a release, at http://localhost:8787
+make run     # build the dashboard into the app and run it like a release, at http://localhost:8080
 make web     # only build the dashboard into internal/server/dist
 make test    # run the tests (with the race detector)
 make check   # vet, lint and test, the same as CI

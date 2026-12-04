@@ -36,7 +36,7 @@ func run() error {
 	flag.IntVar(&cfg.IntervalMs, "interval", 1000, "time between pings in ms")
 	flag.IntVar(&cfg.TimeoutMs, "timeout", 1000, "wait this long (ms) for a reply before it counts as a timeout")
 	flag.IntVar(&cfg.FailThreshold, "threshold", 1, "timeouts in a row before it counts as an outage")
-	port := flag.Int("port", 8787, "port for the dashboard")
+	port := flag.Int("port", 8080, "port for the dashboard")
 	lan := flag.Bool("lan", false, "also let other devices on your network open the dashboard (there is no login)")
 	logDir := flag.String("logdir", defaultLogDir(), "folder for the event log")
 	ipEvery := flag.Int("ipcheck", 60, "check the external IP address every N seconds (0 = off)")

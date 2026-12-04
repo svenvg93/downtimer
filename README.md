@@ -85,7 +85,7 @@ tar -xzf downtimer_*_linux_amd64.tar.gz
 The app's window opens (on Windows a small black window, on Mac and Linux a
 terminal), and your browser shows the **Downtimer dashboard**. If the browser
 does not open by itself, copy the address shown in the app's window (usually
-`http://localhost:8787`) into your browser.
+`http://localhost:8080`) into your browser.
 
 That's it: Downtimer is now checking your connection by pinging `8.8.8.8`
 (a server run by Google that is always online).
@@ -174,7 +174,7 @@ with your internet provider.
 ## Questions
 
 **The browser does not open, or I closed the tab.**
-Open the address shown in the app's window (usually `http://localhost:8787`)
+Open the address shown in the app's window (usually `http://localhost:8080`)
 in any browser.
 
 **The dashboard says "The Downtimer app is not running".**
@@ -219,7 +219,7 @@ missed replies in a row as an outage:
 | `-timeout` | How long to wait for a reply, in milliseconds | `1000` |
 | `-threshold` | Missed replies in a row that count as an outage | `1` |
 | `-ipcheck` | Check the public IP every this many seconds; `0` turns it off | `60` |
-| `-port` | Port of the dashboard address | `8787` |
+| `-port` | Port of the dashboard address | `8080` |
 | `-logdir` | Folder for the event log | `logs` next to the app |
 | `-no-browser` | Don't open the browser when starting | |
 | `-lan` | Also let other devices on your network open the dashboard (no login!) | off |
@@ -235,7 +235,7 @@ or phone on the same network, for example:
 ```
 
 The app's window then also lists **Network** addresses, such as
-`http://192.168.1.20:8787/`. Open one of those on the other device. Use the
+`http://192.168.1.20:8080/`. Open one of those on the other device. Use the
 address with the numbers; a computer name won't work.
 
 The first time, Windows (and macOS, if its firewall is on) asks whether to allow

@@ -47,12 +47,12 @@ func TestAccessRules(t *testing.T) {
 		header                   bool
 		want                     int
 	}{
-		{"dashboard", "GET", "localhost:8787", "/", false, http.StatusOK},
-		{"state", "GET", "127.0.0.1:8787", "/api/state", false, http.StatusOK},
-		{"other host (DNS rebinding)", "GET", "evil.example:8787", "/api/state", false, http.StatusForbidden},
-		{"POST without header", "POST", "localhost:8787", "/api/quit", false, http.StatusForbidden},
-		{"GET on a POST route", "GET", "localhost:8787", "/api/quit", true, http.StatusNotFound},
-		{"POST with header", "POST", "localhost:8787", "/api/quit", true, http.StatusOK},
+		{"dashboard", "GET", "localhost:8080", "/", false, http.StatusOK},
+		{"state", "GET", "127.0.0.1:8080", "/api/state", false, http.StatusOK},
+		{"other host (DNS rebinding)", "GET", "evil.example:8080", "/api/state", false, http.StatusForbidden},
+		{"POST without header", "POST", "localhost:8080", "/api/quit", false, http.StatusForbidden},
+		{"GET on a POST route", "GET", "localhost:8080", "/api/quit", true, http.StatusNotFound},
+		{"POST with header", "POST", "localhost:8080", "/api/quit", true, http.StatusOK},
 	}
 	for _, c := range cases {
 		if got := do(h, c.method, c.host, c.path, c.header).Code; got != c.want {
@@ -101,11 +101,11 @@ func TestLANAccess(t *testing.T) {
 		lan        bool
 		want       int
 	}{
-		{"local only: IP address refused", "192.168.1.20:8787", false, http.StatusForbidden},
-		{"lan: localhost", "localhost:8787", true, http.StatusOK},
-		{"lan: IPv4 address", "192.168.1.20:8787", true, http.StatusOK},
-		{"lan: IPv6 address", "[fe80::1]:8787", true, http.StatusOK},
-		{"lan: other name (DNS rebinding)", "evil.example:8787", true, http.StatusForbidden},
+		{"local only: IP address refused", "192.168.1.20:8080", false, http.StatusForbidden},
+		{"lan: localhost", "localhost:8080", true, http.StatusOK},
+		{"lan: IPv4 address", "192.168.1.20:8080", true, http.StatusOK},
+		{"lan: IPv6 address", "[fe80::1]:8080", true, http.StatusOK},
+		{"lan: other name (DNS rebinding)", "evil.example:8080", true, http.StatusForbidden},
 	}
 	for _, c := range cases {
 		h, _ := newTestHandler(t, c.lan)
@@ -115,7 +115,7 @@ func TestLANAccess(t *testing.T) {
 	}
 	// The custom header is still needed to change anything, also from the network.
 	h, _ := newTestHandler(t, true)
-	if got := do(h, "POST", "192.168.1.20:8787", "/api/stop", false).Code; got != http.StatusForbidden {
+	if got := do(h, "POST", "192.168.1.20:8080", "/api/stop", false).Code; got != http.StatusForbidden {
 		t.Errorf("lan: POST without header = %d, want %d", got, http.StatusForbidden)
 	}
 }
