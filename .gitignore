@@ -13,7 +13,7 @@ internal/server/dist/*
 
 # OS generated files
 .DS_Store
-# AI agent skills, installed with make skills (see DEVELOPMENT.md), and local
+# AI agent skills, installed as described in SKILLS.md, and local
 # Claude Code settings
 .agents/
 .claude/

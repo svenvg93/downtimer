@@ -1,9 +1,10 @@
 name: CI
 
+# Runs on pull requests, and by hand from the Actions tab (Run workflow).
+# Pushes to main don't trigger it; releases run the tests in release.yml.
 on:
-  push:
-    branches: [main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
