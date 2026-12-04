@@ -51,6 +51,7 @@ uploading anything, run `goreleaser release --snapshot --clean`, which writes to
 | Path | What it does |
 |---|---|
 | `main.go` | Command-line options, wiring, startup and shutdown |
+| `platform.go` | Default log folder, opening the browser, showing a fatal error |
 | `internal/monitor/` | Ping loop, outage detection, CSV and event log, dashboard state |
 | `internal/ipcheck/` | External IP lookup and change tracking |
 | `internal/ping/` | Ping through the Windows ICMP API (no admin rights needed), or the system `ping` on macOS/Linux |

@@ -7,16 +7,11 @@ import (
 	"errors"
 	"flag"
 	"fmt"
-	"io/fs"
 	"net"
 	"net/http"
 	"os"
-	"os/exec"
 	"os/signal"
-	"path/filepath"
-	"runtime"
 	"strconv"
-	"strings"
 	"syscall"
 	"time"
 
@@ -132,43 +127,4 @@ func run() error {
 		runErr = err
 	}
 	return runErr
-}
-
-func defaultLogDir() string {
-	exe, err := os.Executable()
-	if err != nil {
-		return "logs"
-	}
-	dir := filepath.Dir(exe)
-	// "go run" builds into a temp folder: use the current folder instead.
-	if strings.Contains(strings.ToLower(dir), strings.ToLower(os.TempDir())) {
-		return "logs"
-	}
-	return filepath.Join(dir, "logs")
-}
-
-func openBrowser(url string) {
-	var cmd *exec.Cmd
-	switch runtime.GOOS {
-	case "windows":
-		cmd = exec.Command("rundll32", "url.dll,FileProtocolHandler", url)
-	case "darwin":
-		cmd = exec.Command("open", url)
-	default:
-		cmd = exec.Command("xdg-open", url)
-	}
-	if err := cmd.Start(); err != nil {
-		fmt.Println("Open this address in your browser:", url)
-	}
-}
-
-func fatal(err error) {
-	var pe *fs.PathError
-	if errors.As(err, &pe) {
-		err = fmt.Errorf("%s: %w", pe.Path, pe.Err)
-	}
-	fmt.Fprintln(os.Stderr, "Error:", err)
-	fmt.Fprintln(os.Stderr, "Press Enter to close.")
-	_, _ = fmt.Scanln() // keep the window open when started by double-clicking
-	os.Exit(1)
 }
