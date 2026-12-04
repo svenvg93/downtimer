@@ -20,30 +20,32 @@ export function App() {
   }, [state])
 
   return (
-    <div className="flex flex-col gap-4 px-6 pt-5 pb-10">
+    <>
       <AppHeader state={state} offline={offline} onChange={refresh} />
-      <StatusBanner state={state} offline={offline} />
-      <SettingsCard
-        config={state?.config}
-        running={offline ? undefined : state?.running}
-        onChange={refresh}
-      />
-      {state && (
-        <>
-          <StatTiles state={state} />
-          <LatencyChart
-            state={state}
-            windowSec={windowSec}
-            onWindowChange={setWindowSec}
-          />
-          <OutagesCard state={state} />
-          <div className="grid gap-4 lg:grid-cols-2">
-            <IPCard ip={state.externalIp} onCheck={refresh} />
-            <EventLog events={state.events} />
-          </div>
-        </>
-      )}
-    </div>
+      <main className="flex flex-col gap-4 px-6 pt-5 pb-10">
+        <StatusBanner state={state} offline={offline} />
+        <SettingsCard
+          config={state?.config}
+          running={offline ? undefined : state?.running}
+          onChange={refresh}
+        />
+        {state && (
+          <>
+            <StatTiles state={state} />
+            <LatencyChart
+              state={state}
+              windowSec={windowSec}
+              onWindowChange={setWindowSec}
+            />
+            <OutagesCard state={state} />
+            <div className="grid gap-4 lg:grid-cols-2">
+              <IPCard ip={state.externalIp} onCheck={refresh} />
+              <EventLog events={state.events} />
+            </div>
+          </>
+        )}
+      </main>
+    </>
   )
 }
 

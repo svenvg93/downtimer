@@ -1,5 +1,4 @@
-import { useState } from "react"
-import { ChevronLeftIcon, ChevronRightIcon, DownloadIcon } from "lucide-react"
+import { DownloadIcon } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 import { fmtDateTime, fmtDur, outageIP } from "@/lib/format"
@@ -21,12 +20,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import {
-  Pagination,
-  PaginationContent,
-  PaginationItem,
-} from "@/components/ui/pagination"
-import { EmptyRow } from "@/components/scroll-table"
+import { EmptyRow } from "@/components/empty-row"
+import { Pager, usePage } from "@/components/pager"
 
 const PAGE_SIZE = 5
 
@@ -43,12 +38,7 @@ const columns = [
 
 // OutagesCard lists the outages, newest first, PAGE_SIZE per page.
 export function OutagesCard({ state }: { state: State }) {
-  const [page, setPage] = useState(0)
-  const total = state.outages.length
-  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE))
-  const current = Math.min(page, pages - 1) // the list can only grow, but be safe
-  const first = current * PAGE_SIZE
-  const rows = state.outages.slice(first, first + PAGE_SIZE)
+  const { rows, pager } = usePage(state.outages, PAGE_SIZE)
 
   return (
     <Card>
@@ -78,7 +68,7 @@ export function OutagesCard({ state }: { state: State }) {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {total === 0 && (
+            {pager.total === 0 && (
               <EmptyRow colSpan={columns.length}>No outages so far.</EmptyRow>
             )}
             {rows.map((o) => (
@@ -108,44 +98,7 @@ export function OutagesCard({ state }: { state: State }) {
             ))}
           </TableBody>
         </Table>
-        {total > PAGE_SIZE && (
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-3 text-sm text-muted-foreground">
-            <span className="tabular-nums">
-              Showing {first + 1}–{first + rows.length} of {total}
-            </span>
-            <Pagination className="mx-0 w-auto">
-              <PaginationContent className="gap-2">
-                <PaginationItem>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setPage(current - 1)}
-                    disabled={current === 0}
-                    aria-label="Go to newer outages"
-                  >
-                    <ChevronLeftIcon data-icon="inline-start" />
-                    Previous
-                  </Button>
-                </PaginationItem>
-                <PaginationItem className="tabular-nums">
-                  Page {current + 1} of {pages}
-                </PaginationItem>
-                <PaginationItem>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setPage(current + 1)}
-                    disabled={current >= pages - 1}
-                    aria-label="Go to older outages"
-                  >
-                    Next
-                    <ChevronRightIcon data-icon="inline-end" />
-                  </Button>
-                </PaginationItem>
-              </PaginationContent>
-            </Pagination>
-          </div>
-        )}
+        <Pager {...pager} />
       </CardContent>
       <CardFooter className="text-xs break-all text-muted-foreground">
         Saved automatically to: {state.csvPath} · event log: {state.logPath}

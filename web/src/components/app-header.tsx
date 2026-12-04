@@ -58,7 +58,7 @@ export function AppHeader({
   }
 
   return (
-    <header className="flex flex-wrap items-center gap-x-4 gap-y-2">
+    <header className="sticky top-0 z-10 flex flex-wrap items-center gap-x-4 gap-y-2 border-b bg-card px-6 py-3">
       <h1 className="font-heading text-xl font-semibold">
         Downtimer{" "}
         <span className="text-sm font-normal text-muted-foreground">
