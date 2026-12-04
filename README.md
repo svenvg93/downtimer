@@ -1,65 +1,201 @@
 # Downtimer
 
-Downtimer pings a host continuously and records every outage: when the
-connection went down, when it came back, and how long it was down. It also
-tracks the external (public) IP address and logs every time it changes.
+**Find out when your internet drops, and for how long.**
 
-It is a single Windows exe with a live dashboard in the browser. It needs no
-installation and no administrator rights.
+Downtimer keeps checking whether your connection works, every second. When it
+stops working, Downtimer notes when it went down, when it came back and how long
+it was gone. You get a live overview in your browser and a list of every outage
+that you can open in Excel, for example to show your internet provider.
 
-- **Outages** are saved to `logs/outages_<date>.csv`, which opens in Excel. Each
-  row has the start, end, duration, missed pings and external IP before and after.
-- **Everything that happens** is also written to `logs/events_<date>.log`.
-- **The dashboard** shows the status, latency chart, packet loss, the outage
-  table and external IP changes.
+It also keeps an eye on your public IP address (the address the internet sees
+your connection as) and notes every time it changes.
 
-See [HOW-TO-RUN.txt](HOW-TO-RUN.txt) for how to use it and the command-line options.
+- Works on Windows, Mac and Linux
+- No installation and no administrator rights needed
+- Everything stays on your computer; the dashboard is only visible to you
 
-## Build
+## Getting started
 
-The app is Go (standard library only). The dashboard in `web/` is React with
-[shadcn/ui](https://ui.shadcn.com), built with Vite into `internal/server/dist`
-and embedded in the exe. Building it needs Node 24 and pnpm. From the repository root:
+Download the file for your computer from the
+[Releases page](https://github.com/svenvg93/downtimer/releases) (open the
+newest release and look under **Assets**):
+
+| Your computer | Download |
+|---|---|
+| Windows | `downtimer_..._windows_amd64.zip` (`windows_arm64` only on a Windows computer with an ARM processor) |
+| Mac with Apple chip (M1, M2, …) | `downtimer_..._macos_arm64.tar.gz` |
+| Mac with Intel processor | `downtimer_..._macos_amd64.tar.gz` |
+| Linux | `downtimer_..._linux_amd64.tar.gz` (`linux_arm64` for ARM, such as a Raspberry Pi with a 64-bit system) |
+
+Not sure which Mac you have? Click the Apple menu → **About This Mac**: it says
+"Chip Apple M…" or "Processor … Intel".
+
+### Windows
+
+1. **Unzip** the download to a folder you can find again, for example
+   `Documents\Downtimer`.
+2. **Double-click `downtimer.exe`.**
+   Windows may warn that it "protected your PC" because the app is new and not
+   signed. Click **More info** and then **Run anyway**.
+
+### Mac
+
+1. **Double-click** the download to unpack it. This makes a folder with
+   `downtimer` in it; move that folder somewhere you can find again, for
+   example your Documents folder.
+2. **Double-click `downtimer`** inside it. It opens in a Terminal window.
+   The first time, macOS says it cannot check the app for malware, because the
+   app is not signed by Apple. Click **Done**, open **System Settings → Privacy &
+   Security**, scroll down and click **Open Anyway** next to the message about
+   `downtimer`. Then double-click it again and choose **Open**.
+
+### Linux
+
+Unpack the download and start the app from a terminal in that folder:
 
 ```sh
-make web     # build the dashboard (run again after changing web/)
-make dev     # build the dashboard and run from source, dashboard at http://localhost:8787
-make web-dev # dashboard with hot reload at http://localhost:5173 (with make dev running)
-make test    # run the tests (with the race detector)
-make check   # vet, lint and test, the same as CI
-make help    # all targets
+tar -xzf downtimer_*_linux_amd64.tar.gz
+./downtimer
 ```
 
-Without `make web` the exe still builds and works, but the dashboard page only says
-that it was not built. To build the Windows exe by hand:
+### Then
+
+The app's window opens (on Windows a small black window, on Mac and Linux a
+terminal), and your browser shows the **Downtimer dashboard**. If the browser
+does not open by itself, copy the address shown in the app's window (usually
+`http://localhost:8787`) into your browser.
+
+That's it: Downtimer is now checking your connection by pinging `8.8.8.8`
+(a server run by Google that is always online).
+
+**Keep the app's window open** — that is the app itself. You can close the
+browser tab whenever you like; monitoring carries on, and you can open the
+address again later to look at the results.
+
+To stop, click **Quit app** in the dashboard, or close the app's window.
+
+## Reading the dashboard
+
+At the top you see whether the connection is **Online** (green) or **DOWN**
+(red). While it is down, a red bar shows since when, with a timer counting up.
+
+The boxes underneath give the numbers so far:
+
+| Box | What it means |
+|---|---|
+| **Latency now** | How long the last reply took, in milliseconds (ms). Lower is better; under 50 ms is good for most things. |
+| **Average latency** | The average reply time, with the fastest (min) and slowest (max). |
+| **Packet loss** | The share of checks that got no reply. Anything above 0% means replies went missing. |
+| **Outages** | How many times the connection went down. |
+| **Total downtime** | How long it was down in total, and how much of the time it was working ("available"). |
+| **Monitoring for** | How long Downtimer has been checking. |
+| **External IP** | Your current public IP address. |
+
+Below that:
+
+- **Latency chart** — reply times over time. Red marks along the bottom are
+  checks that got no reply, and red areas are outages. Pick how far back to look
+  (5 minutes up to 7 days) in the menu at the top right of the chart, and point
+  at the chart to see the exact time and value.
+- **Outages** — every outage with when it started and ended, how long it lasted,
+  and whether your public IP address changed. Use **Download CSV (Excel)** to
+  save the list as a spreadsheet.
+- **External IP changes** — every time your public IP address changed.
+- **Event log** — everything that happened, newest first.
+
+## Your results are saved automatically
+
+Downtimer writes its results to a `logs` folder next to the app, so you still
+have them after closing it:
+
+- **`outages_<date>.csv`** — every outage, ready to open in Excel, Numbers or
+  any spreadsheet app.
+- **`events_<date>.log`** — everything that happened, with times.
+
+The app's window also shows where these files are.
+
+> The chart only keeps its history while the app is running. Closing the app
+> clears the chart, but the files above are kept.
+
+## Changing what is checked
+
+In the **Settings** box at the top of the dashboard:
+
+| Setting | What it does |
+|---|---|
+| **Host or IP** | What to check. A website name (like `google.com`) or an IP address. |
+| **Interval (ms)** | How often to check. `1000` = once per second. |
+| **Timeout (ms)** | How long to wait for a reply before counting it as missed. |
+| **Outage after N timeouts** | How many missed replies in a row count as an outage. Use `1` to catch every drop, or `3` to ignore single hiccups. |
+
+Click **Apply & restart** to use the new settings. **Stop** pauses checking and
+**Start** carries on.
+
+### Tip: is it my Wi-Fi/router or my internet provider?
+
+Run Downtimer twice at the same time (start it again — the second copy gets its
+own address, shown in its window):
+
+- In one, check your **router**, usually `192.168.1.1` or `192.168.0.1`.
+- In the other, check the **internet**, for example `8.8.8.8` or `1.1.1.1`.
+
+If both go down at the same moment, the problem is in your own network (Wi-Fi,
+cables, router). If only the internet one goes down, the problem is most likely
+with your internet provider.
+
+## Questions
+
+**The browser does not open, or I closed the tab.**
+Open the address shown in the app's window (usually `http://localhost:8787`)
+in any browser.
+
+**The dashboard says "The Downtimer app is not running".**
+The app's window was closed. Start Downtimer again; the page reconnects by
+itself.
+
+**Does it slow down my internet?**
+No. Each check is a tiny message of less than 100 bytes, once per second.
+
+**Where does the public IP address come from?**
+Downtimer asks a free public service (api.ipify.org, with icanhazip.com and
+checkip.amazonaws.com as backups) about once a minute and right after an outage.
+Only a plain web request is sent, no other information. You can turn this off
+with `-ipcheck 0` (see below).
+
+**On Mac, it says the app "cannot be opened" or "is damaged".**
+macOS blocks apps that are not signed by Apple. Follow the **Open Anyway** step
+under [Mac](#mac). If that button does not show up, open Terminal in the
+Downtimer folder and run `xattr -d com.apple.quarantine downtimer` once.
+
+## Starting with options (optional)
+
+You can also give the settings when starting the app from a terminal in the
+Downtimer folder (PowerShell or Command Prompt on Windows, Terminal on Mac and
+Linux). For example, to check `1.1.1.1` twice a second and only count three
+missed replies in a row as an outage:
 
 ```powershell
-make web
-$env:GOOS='windows'; $env:GOARCH='amd64'; go build -trimpath -ldflags "-s -w" -o downtimer.exe .
+# Windows
+.\downtimer.exe -target 1.1.1.1 -interval 500 -threshold 3
 ```
 
-## Releasing
+```sh
+# Mac and Linux
+./downtimer -target 1.1.1.1 -interval 500 -threshold 3
+```
 
-Releases are built automatically by [GoReleaser](https://goreleaser.com) in
-GitHub Actions (`.github/workflows/release.yml`, config in `.goreleaser.yaml`).
+| Option | What it does | Default |
+|---|---|---|
+| `-target` | Host or IP to check | `8.8.8.8` |
+| `-interval` | Time between checks, in milliseconds | `1000` |
+| `-timeout` | How long to wait for a reply, in milliseconds | `1000` |
+| `-threshold` | Missed replies in a row that count as an outage | `1` |
+| `-ipcheck` | Check the public IP every this many seconds; `0` turns it off | `60` |
+| `-port` | Port of the dashboard address | `8787` |
+| `-logdir` | Folder for the saved results | `logs` next to the app |
+| `-no-browser` | Don't open the browser when starting | |
 
-1. On GitHub go to **Releases → Draft a new release**.
-2. Create a new tag such as `v1.0.0`, write the release notes and click **Publish release**.
-3. The workflow runs the tests and builds the exe, with the version built in. It then
-   attaches `downtimer_<version>_windows_amd64.zip` (and `arm64`) plus `checksums.txt`
-   to that release.
+## For developers
 
-The exe itself is never committed. To try the release build locally without
-uploading anything, run `goreleaser release --snapshot --clean`, which writes to `dist/`.
-
-## Source files
-
-| Path | What it does |
-|---|---|
-| `main.go` | Command-line options, wiring, startup and shutdown |
-| `platform.go` | Default log folder, opening the browser, showing a fatal error |
-| `internal/monitor/` | Ping loop, outage detection, CSV and event log, dashboard state |
-| `internal/ipcheck/` | External IP lookup and change tracking |
-| `internal/ping/` | Ping through the Windows ICMP API (no admin rights needed), or the system `ping` on macOS/Linux |
-| `internal/server/` | Dashboard web server and API (localhost only); embeds the built dashboard from `dist/` |
-| `web/` | The dashboard: React + shadcn/ui (`src/components/`), API types in `src/lib/api.ts` |
+Building, running from source and releasing are described in
+[DEVELOPMENT.md](https://github.com/svenvg93/downtimer/blob/main/DEVELOPMENT.md).

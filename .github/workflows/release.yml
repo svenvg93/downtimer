@@ -1,7 +1,8 @@
 name: Release
 
 # Runs when a release is published on GitHub (Releases > Draft a new release,
-# choose a tag like v1.0.0, Publish). Builds downtimer.exe and attaches the zips.
+# choose a tag like v1.0.0, Publish). Builds Downtimer for Windows, macOS and
+# Linux and attaches the archives.
 on:
   release:
     types: [published]

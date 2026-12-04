@@ -4,8 +4,10 @@ import react from "@vitejs/plugin-react"
 import { defineConfig } from "vite"
 
 // The build goes straight into the Go server package, which embeds it.
-// `pnpm dev` serves the UI with hot reload; run the Go app (`make dev`) next
-// to it so /api is proxied to the real monitor.
+// `pnpm dev` serves the UI with hot reload and proxies /api to the running
+// app on DOWNTIMER_PORT (default 8787); `make dev` starts both.
+const appPort = process.env.DOWNTIMER_PORT ?? "8787"
+
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   resolve: {
@@ -21,7 +23,7 @@ export default defineConfig({
   },
   server: {
     proxy: {
-      "/api": "http://localhost:8787",
+      "/api": `http://localhost:${appPort}`,
     },
   },
 })

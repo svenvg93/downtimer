@@ -18,6 +18,8 @@ builds:
       - CGO_ENABLED=0
     goos:
       - windows
+      - darwin
+      - linux
     goarch:
       - amd64
       - arm64
@@ -28,11 +30,15 @@ builds:
 
 archives:
   - id: downtimer
-    formats: [zip]
-    # e.g. downtimer_1.2.0_windows_amd64.zip
-    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    # tar.gz keeps the executable flag on macOS and Linux; Windows users expect a zip.
+    formats: [tar.gz]
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    # e.g. downtimer_1.2.0_windows_amd64.zip, downtimer_1.2.0_macos_arm64.tar.gz
+    name_template: >-
+      {{ .ProjectName }}_{{ .Version }}_{{ if eq .Os "darwin" }}macos{{ else }}{{ .Os }}{{ end }}_{{ .Arch }}
     files:
-      - HOW-TO-RUN.txt
       - README.md
 
 checksum:

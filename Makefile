@@ -1,20 +1,29 @@
-.PHONY: dev web web-dev test vet lint fmt check snapshot clean help
+.PHONY: dev run web test vet lint fmt check snapshot clean help
 
 # Extra flags for the app, e.g. make dev ARGS="-target 1.1.1.1 -interval 500"
 ARGS ?=
+# Port of the app's API and built-in dashboard; the dev dashboard proxies to it.
+PORT ?= 8787
+# make dev OPEN= starts without opening a browser.
+OPEN ?= --open
 
 help: ## Show this help
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-10s %s\n", $$1, $$2}'
 
-dev: web ## Build the dashboard, then run the app from source; logs go to ./logs
-	go run . -logdir logs $(ARGS)
+dev: ## Run the app with a hot-reloading dashboard at http://localhost:5173; logs go to ./logs
+	pnpm --dir web install --frozen-lockfile
+	go build -o dist/dev/downtimer .
+	@# The app runs in the background, Vite in front; Ctrl+C stops both.
+	@dist/dev/downtimer -logdir logs -port $(PORT) -no-browser $(ARGS) & app=$$!; \
+	trap 'kill $$app 2>/dev/null; wait $$app' EXIT INT TERM; \
+	DOWNTIMER_PORT=$(PORT) pnpm --dir web dev $(OPEN)
+
+run: web ## Build the dashboard into the app and run it like a release (http://localhost:8787)
+	go run . -logdir logs -port $(PORT) $(ARGS)
 
 web: ## Build the dashboard (web/) into internal/server/dist; needs Node and pnpm
 	pnpm --dir web install --frozen-lockfile
 	pnpm --dir web build
-
-web-dev: ## Dashboard with hot reload at http://localhost:5173 (run make dev alongside)
-	pnpm --dir web dev
 
 test: ## Run the tests with the race detector
 	go test -race ./...
