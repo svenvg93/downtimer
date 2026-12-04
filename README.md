@@ -47,11 +47,10 @@ uploading anything, run `goreleaser release --snapshot --clean`, which writes to
 
 ## Source files
 
-| File | What it does |
+| Path | What it does |
 |---|---|
-| `main.go` | Command-line options, local web server (localhost only), startup |
-| `monitor.go` | Ping loop, outage detection, CSV and event log |
-| `ipcheck.go` | External IP lookup and change tracking |
-| `ping_windows.go` | Ping through the Windows ICMP API (no admin rights needed) |
-| `ping_other.go` | Fallback for macOS/Linux using the system `ping` |
-| `web/index.html` | Dashboard, embedded in the exe |
+| `main.go` | Command-line options, wiring, startup and shutdown |
+| `internal/monitor/` | Ping loop, outage detection, CSV and event log, dashboard state |
+| `internal/ipcheck/` | External IP lookup and change tracking |
+| `internal/ping/` | Ping through the Windows ICMP API (no admin rights needed), or the system `ping` on macOS/Linux |
+| `internal/server/` | Dashboard web server and API (localhost only); `web/index.html` is embedded in the exe |

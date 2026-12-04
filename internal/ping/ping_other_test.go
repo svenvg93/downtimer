@@ -1,6 +1,6 @@
 //go:build !windows
 
-package main
+package ping
 
 import (
 	"net"

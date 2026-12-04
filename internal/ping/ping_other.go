@@ -1,6 +1,6 @@
 //go:build !windows
 
-package main
+package ping
 
 import (
 	"fmt"
@@ -14,11 +14,14 @@ import (
 
 // Fallback for macOS/Linux: uses the system ping command (no root needed).
 
-type execPinger struct{}
+// Pinger runs the system ping command once per ping.
+type Pinger struct{}
 
-func newPinger() (pinger, error) { return execPinger{}, nil }
+// New returns a Pinger. It never fails; the error is there to match Windows.
+func New() (*Pinger, error) { return &Pinger{}, nil }
 
-func (execPinger) Close() {}
+// Close does nothing; it is there to match Windows.
+func (*Pinger) Close() {}
 
 var rttRe = regexp.MustCompile(`time[=<]([\d.]+) ?ms`)
 
@@ -43,7 +46,8 @@ func pingArgs(goos string, ip net.IP, timeout time.Duration) []string {
 	return []string{"-c", "1", "-W", wait, ip.String()}
 }
 
-func (execPinger) Ping(ip net.IP, timeout time.Duration) (time.Duration, error) {
+// Ping sends one echo request to ip and returns the round-trip time.
+func (*Pinger) Ping(ip net.IP, timeout time.Duration) (time.Duration, error) {
 	out, err := exec.Command("ping", pingArgs(runtime.GOOS, ip, timeout)...).CombinedOutput()
 	if err != nil {
 		return 0, fmt.Errorf("Request timed out")

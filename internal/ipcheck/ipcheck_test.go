@@ -1,4 +1,4 @@
-package main
+package ipcheck
 
 import (
 	"context"
@@ -25,7 +25,7 @@ func TestIPCheckerDetectsChange(t *testing.T) {
 	defer broken.Close()
 
 	var events []string
-	c := NewIPChecker(time.Minute, []string{broken.URL, srv.URL}, func(level, msg string) {
+	c := New(time.Minute, []string{broken.URL, srv.URL}, "test", func(level, msg string) {
 		events = append(events, level+": "+msg)
 	})
 	ctx := context.Background()
@@ -53,7 +53,7 @@ func TestIPCheckerDetectsChange(t *testing.T) {
 
 func TestIPCheckerFailureLoggedOnce(t *testing.T) {
 	var events []string
-	c := NewIPChecker(time.Minute, []string{"http://127.0.0.1:1"}, func(level, msg string) {
+	c := New(time.Minute, []string{"http://127.0.0.1:1"}, "test", func(level, msg string) {
 		events = append(events, msg)
 	})
 	c.Check(context.Background())

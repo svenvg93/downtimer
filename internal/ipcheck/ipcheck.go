@@ -1,4 +1,6 @@
-package main
+// Package ipcheck looks up the public (external) IP address of this connection
+// at a regular interval and records every change.
+package ipcheck
 
 import (
 	"context"
@@ -11,59 +13,64 @@ import (
 	"time"
 )
 
-// IPChecker looks up the public (external) IP address of this connection at a
-// regular interval and records every change.
-
-var defaultIPServices = []string{
+// DefaultServices answer a plain GET with the caller's IP address as text.
+var DefaultServices = []string{
 	"https://api.ipify.org",
 	"https://ipv4.icanhazip.com",
 	"https://checkip.amazonaws.com",
 }
 
-type IPChange struct {
+// Change is one change of the external IP address.
+type Change struct {
 	T   int64  `json:"t"` // unix ms
 	Old string `json:"old"`
 	New string `json:"new"`
 }
 
-type IPState struct {
-	Enabled     bool       `json:"enabled"`
-	IntervalSec int        `json:"intervalSec"`
-	Current     string     `json:"current"`
-	Since       int64      `json:"since,omitempty"`     // when the current IP was first seen
-	LastCheck   int64      `json:"lastCheck,omitempty"` // last check attempt
-	LastErr     string     `json:"lastErr,omitempty"`
-	Changes     []IPChange `json:"changes"`
+// State is the checker's state for the dashboard.
+type State struct {
+	Enabled     bool     `json:"enabled"`
+	IntervalSec int      `json:"intervalSec"`
+	Current     string   `json:"current"`
+	Since       int64    `json:"since,omitempty"`     // when the current IP was first seen
+	LastCheck   int64    `json:"lastCheck,omitempty"` // last check attempt
+	LastErr     string   `json:"lastErr,omitempty"`
+	Changes     []Change `json:"changes"`
 }
 
-type IPChecker struct {
-	mu       sync.Mutex
-	services []string
-	interval time.Duration
-	client   *http.Client
-	logEvent func(level, msg string)
+// Checker looks up the external IP address and records every change.
+type Checker struct {
+	mu        sync.Mutex
+	services  []string
+	interval  time.Duration
+	userAgent string
+	client    *http.Client
+	logEvent  func(level, msg string)
 	// OnChecked is called after every check (without holding the checker's lock).
 	OnChecked func(started time.Time, ip string, ok bool)
 	current   string
 	since     time.Time
 	lastCheck time.Time
 	lastErr   string
-	changes   []IPChange
+	changes   []Change
 	checkNow  chan struct{}
 }
 
-func NewIPChecker(interval time.Duration, services []string, logEvent func(level, msg string)) *IPChecker {
-	return &IPChecker{
-		services: services,
-		interval: interval,
-		client:   &http.Client{Timeout: 5 * time.Second}, // uses the system/env proxy settings
-		logEvent: logEvent,
-		checkNow: make(chan struct{}, 1),
+// New returns a Checker that asks the services in order until one answers.
+// An interval of 0 turns checking off. logEvent receives every change and failure.
+func New(interval time.Duration, services []string, userAgent string, logEvent func(level, msg string)) *Checker {
+	return &Checker{
+		services:  services,
+		interval:  interval,
+		userAgent: userAgent,
+		client:    &http.Client{Timeout: 5 * time.Second}, // uses the system/env proxy settings
+		logEvent:  logEvent,
+		checkNow:  make(chan struct{}, 1),
 	}
 }
 
 // Run checks immediately and then every interval, or sooner when CheckSoon is called.
-func (c *IPChecker) Run(ctx context.Context) {
+func (c *Checker) Run(ctx context.Context) {
 	if c.interval <= 0 {
 		return
 	}
@@ -82,14 +89,15 @@ func (c *IPChecker) Run(ctx context.Context) {
 }
 
 // CheckSoon asks for a check without waiting for it (safe to call while holding other locks).
-func (c *IPChecker) CheckSoon() {
+func (c *Checker) CheckSoon() {
 	select {
 	case c.checkNow <- struct{}{}:
 	default:
 	}
 }
 
-func (c *IPChecker) Check(ctx context.Context) {
+// Check looks up the external IP address once.
+func (c *Checker) Check(ctx context.Context) {
 	started := time.Now()
 	ip, err := c.lookup(ctx)
 	now := time.Now()
@@ -113,7 +121,7 @@ func (c *IPChecker) Check(ctx context.Context) {
 			c.current, c.since = ip, now
 		case ip != c.current:
 			events = append(events, [2]string{"ip", fmt.Sprintf("EXTERNAL IP CHANGED from %s to %s", c.current, ip)})
-			c.changes = append(c.changes, IPChange{T: now.UnixMilli(), Old: c.current, New: ip})
+			c.changes = append(c.changes, Change{T: now.UnixMilli(), Old: c.current, New: ip})
 			c.current, c.since = ip, now
 		}
 	}
@@ -128,13 +136,13 @@ func (c *IPChecker) Check(ctx context.Context) {
 }
 
 // Current returns the last known external IP and whether checking is on.
-func (c *IPChecker) Current() (string, bool) {
+func (c *Checker) Current() (string, bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return c.current, c.interval > 0
 }
 
-func (c *IPChecker) lookup(ctx context.Context) (string, error) {
+func (c *Checker) lookup(ctx context.Context) (string, error) {
 	var lastErr error
 	for _, url := range c.services {
 		ip, err := c.fetch(ctx, url)
@@ -146,12 +154,12 @@ func (c *IPChecker) lookup(ctx context.Context) (string, error) {
 	return "", fmt.Errorf("no IP service reachable (%v)", lastErr)
 }
 
-func (c *IPChecker) fetch(ctx context.Context, url string) (string, error) {
+func (c *Checker) fetch(ctx context.Context, url string) (string, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return "", err
 	}
-	req.Header.Set("User-Agent", "downtimer/"+version)
+	req.Header.Set("User-Agent", c.userAgent)
 	resp, err := c.client.Do(req)
 	if err != nil {
 		return "", err
@@ -171,15 +179,16 @@ func (c *IPChecker) fetch(ctx context.Context, url string) (string, error) {
 	return s, nil
 }
 
-func (c *IPChecker) State() IPState {
+// State returns a snapshot for the dashboard, newest change first.
+func (c *Checker) State() State {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	s := IPState{
+	s := State{
 		Enabled:     c.interval > 0,
 		IntervalSec: int(c.interval / time.Second),
 		Current:     c.current,
 		LastErr:     c.lastErr,
-		Changes:     []IPChange{},
+		Changes:     []Change{},
 	}
 	if !c.since.IsZero() {
 		s.Since = c.since.UnixMilli()

@@ -1,6 +1,6 @@
 //go:build windows
 
-package main
+package ping
 
 import (
 	"encoding/binary"
@@ -32,20 +32,23 @@ var icmpStatusText = map[uint32]string{
 	11050: "General failure",
 }
 
-type icmpPinger struct {
+// Pinger sends ICMP echo requests through the Windows ICMP helper API.
+type Pinger struct {
 	mu     sync.Mutex
 	handle uintptr
 }
 
-func newPinger() (pinger, error) {
+// New opens an ICMP handle. Call Close when done.
+func New() (*Pinger, error) {
 	h, _, err := procCreateFile.Call()
 	if h == 0 || h == ^uintptr(0) {
 		return nil, fmt.Errorf("IcmpCreateFile failed: %v", err)
 	}
-	return &icmpPinger{handle: h}, nil
+	return &Pinger{handle: h}, nil
 }
 
-func (p *icmpPinger) Close() {
+// Close releases the ICMP handle.
+func (p *Pinger) Close() {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if p.handle != 0 {
@@ -54,7 +57,8 @@ func (p *icmpPinger) Close() {
 	}
 }
 
-func (p *icmpPinger) Ping(ip net.IP, timeout time.Duration) (time.Duration, error) {
+// Ping sends one echo request to ip and returns the round-trip time.
+func (p *Pinger) Ping(ip net.IP, timeout time.Duration) (time.Duration, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 

@@ -1,4 +1,4 @@
-package main
+package monitor
 
 import (
 	"errors"
@@ -19,7 +19,6 @@ type scriptPinger struct {
 	after  bool // reply to use once the script runs out
 }
 
-func (s *scriptPinger) Close() {}
 func (s *scriptPinger) Ping(net.IP, time.Duration) (time.Duration, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -37,7 +36,7 @@ func run(t *testing.T, threshold int, after bool, script []bool) (*Monitor, Stat
 	t.Helper()
 	dir := t.TempDir()
 	cfg := Config{Target: "10.0.0.1", IntervalMs: 100, TimeoutMs: 100, FailThreshold: threshold}
-	m, err := NewMonitor(cfg, &scriptPinger{script: script, after: after}, dir)
+	m, err := New(cfg, &scriptPinger{script: script, after: after}, dir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -84,7 +83,7 @@ func TestThresholdIgnoresSingleLoss(t *testing.T) {
 
 func TestOutageCSVHasExternalIPs(t *testing.T) {
 	cfg := Config{Target: "10.0.0.1", IntervalMs: 100, TimeoutMs: 100, FailThreshold: 1}
-	m, err := NewMonitor(cfg, &scriptPinger{}, t.TempDir())
+	m, err := New(cfg, &scriptPinger{}, t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -125,7 +124,7 @@ func TestOutageCSVHasExternalIPs(t *testing.T) {
 
 func TestPendingIPSavedOnStop(t *testing.T) {
 	cfg := Config{Target: "10.0.0.1", IntervalMs: 100, TimeoutMs: 100, FailThreshold: 1}
-	m, _ := NewMonitor(cfg, &scriptPinger{after: true}, t.TempDir())
+	m, _ := New(cfg, &scriptPinger{after: true}, t.TempDir())
 	m.ExternalIP = func() (string, bool) { return "203.0.113.10", true }
 	m.Start()
 	m.record(cfg, time.Now(), 0, errors.New("Request timed out"))
