@@ -1,4 +1,4 @@
-import { RefreshCwIcon } from "lucide-react"
+import { InfoIcon, RefreshCwIcon } from "lucide-react"
 
 import { fmtDateTime } from "@/lib/format"
 import { post, type ExternalIP } from "@/lib/api"
@@ -7,7 +7,6 @@ import {
   Card,
   CardAction,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
@@ -19,6 +18,11 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip"
 import { EmptyRow } from "@/components/empty-row"
 import { cardBody, fixedCard, ScrollBox } from "@/components/scroll-box"
 
@@ -31,10 +35,7 @@ export function IPCard({
 }) {
   const info = !ip.enabled
     ? "External IP check is turned off."
-    : (ip.current && ip.since
-        ? `Current external IP ${ip.current}, seen since ${fmtDateTime(ip.since)}. `
-        : "") +
-      `Checked every ${ip.intervalSec} s and right after an outage ends.`
+    : `Checked every ${ip.intervalSec} s and right after an outage ends.`
 
   const check = async () => {
     await post("/api/ipcheck").catch(() => {})
@@ -44,8 +45,23 @@ export function IPCard({
   return (
     <Card className={fixedCard}>
       <CardHeader>
-        <CardTitle>External IP changes</CardTitle>
-        <CardDescription>{info}</CardDescription>
+        <CardTitle className="flex items-center gap-1">
+          External IP changes
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <Button
+                  variant="ghost"
+                  size="icon-xs"
+                  aria-label="About the external IP check"
+                />
+              }
+            >
+              <InfoIcon />
+            </TooltipTrigger>
+            <TooltipContent>{info}</TooltipContent>
+          </Tooltip>
+        </CardTitle>
         <CardAction>
           <Button
             variant="outline"
