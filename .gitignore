@@ -1,0 +1,5 @@
+# Build output: build it from src (see HOW-TO-RUN.txt)
+*.exe
+
+# Outage CSVs and event logs written by the app
+logs/
