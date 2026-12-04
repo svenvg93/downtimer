@@ -88,7 +88,6 @@ export type State = {
   history: Bucket[] // per period, for long windows (samples is then empty)
   outages: Outage[]
   events: LogEvent[]
-  csvPath: string
   logPath: string
   externalIp: ExternalIP
   version: string

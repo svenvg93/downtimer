@@ -60,7 +60,7 @@ uploading anything, run `make snapshot`, which writes to `dist/`.
 |---|---|
 | `main.go` | Command-line options, wiring, startup and shutdown |
 | `platform.go` | Default log folder, opening the browser, showing a fatal error |
-| `internal/monitor/` | Ping loop, outage detection, CSV and event log, dashboard state and chart history |
+| `internal/monitor/` | Ping loop, outage detection, event log, dashboard state and chart history |
 | `internal/ipcheck/` | External IP lookup and change tracking |
 | `internal/ping/` | Ping through the Windows ICMP API (no admin rights needed), or the system `ping` on macOS/Linux |
 | `internal/server/` | Dashboard web server and API (localhost only); embeds the built dashboard from `dist/` |

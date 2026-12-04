@@ -49,7 +49,6 @@ func TestAccessRules(t *testing.T) {
 	}{
 		{"dashboard", "GET", "localhost:8787", "/", false, http.StatusOK},
 		{"state", "GET", "127.0.0.1:8787", "/api/state", false, http.StatusOK},
-		{"csv", "GET", "localhost:8787", "/api/outages.csv", false, http.StatusOK},
 		{"other host (DNS rebinding)", "GET", "evil.example:8787", "/api/state", false, http.StatusForbidden},
 		{"POST without header", "POST", "localhost:8787", "/api/quit", false, http.StatusForbidden},
 		{"GET on a POST route", "GET", "localhost:8787", "/api/quit", true, http.StatusNotFound},

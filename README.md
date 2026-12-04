@@ -4,8 +4,8 @@
 
 Downtimer keeps checking whether your connection works, every second. When it
 stops working, Downtimer notes when it went down, when it came back and how long
-it was gone. You get a live overview in your browser and a list of every outage
-that you can open in Excel, for example to show your internet provider.
+it was gone. You get a live overview in your browser, and everything is saved in
+a plain text file, for example to show your internet provider.
 
 It also keeps an eye on your public IP address (the address the internet sees
 your connection as) and notes every time it changes.
@@ -98,24 +98,30 @@ Below that:
   (5 minutes up to 7 days) in the menu at the top right of the chart, and point
   at the chart to see the exact time and value.
 - **Outages** — every outage with when it started and ended, how long it lasted,
-  and whether your public IP address changed. Use **Download CSV (Excel)** to
-  save the list as a spreadsheet.
+  and whether your public IP address changed.
 - **External IP changes** — every time your public IP address changed.
 - **Event log** — everything that happened, newest first.
 
 ## Your results are saved automatically
 
-Downtimer writes its results to a `logs` folder next to the app, so you still
-have them after closing it:
+Downtimer writes everything that happens to **`events.log`** in a `logs` folder
+next to the app, so you still have it after closing the app. Open it with any
+text editor (Notepad, TextEdit). The app's window shows where it is.
 
-- **`outages_<date>.csv`** — every outage, ready to open in Excel, Numbers or
-  any spreadsheet app.
-- **`events_<date>.log`** — everything that happened, with times.
+Each line starts with the date and time. Outages look like this:
 
-The app's window also shows where these files are.
+```text
+2026-12-04 21:14:03.512  OUTAGE STARTED - 8.8.8.8 not reachable since 21:14:02.498 (Request timed out)
+2026-12-04 21:16:41.009  OUTAGE ENDED - 8.8.8.8 was down for 2m 38s (158 missed pings)
+2026-12-04 21:16:44.250  EXTERNAL IP CHANGED from 203.0.113.10 to 198.51.100.7
+```
 
-> The chart only keeps its history while the app is running. Closing the app
-> clears the chart, but the files above are kept.
+Each time you start Downtimer it adds to the same file, so it holds everything
+from the first day on. It stays small: there is one line per event, not per
+check.
+
+> The dashboard (chart, outage list) only shows what happened since the app was
+> started. Closing the app clears it, but `events.log` is kept.
 
 ## Changing what is checked
 
@@ -192,7 +198,7 @@ missed replies in a row as an outage:
 | `-threshold` | Missed replies in a row that count as an outage | `1` |
 | `-ipcheck` | Check the public IP every this many seconds; `0` turns it off | `60` |
 | `-port` | Port of the dashboard address | `8787` |
-| `-logdir` | Folder for the saved results | `logs` next to the app |
+| `-logdir` | Folder for the event log | `logs` next to the app |
 | `-no-browser` | Don't open the browser when starting | |
 
 ## For developers

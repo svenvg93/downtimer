@@ -87,8 +87,8 @@ export function AppHeader({
             <AlertDialogHeader>
               <AlertDialogTitle>Close Downtimer?</AlertDialogTitle>
               <AlertDialogDescription>
-                This stops monitoring and closes the app. The outages and the
-                event log saved so far stay in the logs folder.
+                This stops monitoring and closes the app. The event log with
+                everything so far stays in the logs folder.
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>

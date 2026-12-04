@@ -53,14 +53,6 @@ func New(mon *monitor.Monitor, ipc *ipcheck.Checker, version string, quit chan<-
 		writeJSON(w, stateResponse{State: mon.State(window), ExternalIP: ipc.State(), Version: version})
 	})
 
-	mux.HandleFunc("GET /api/outages.csv", func(w http.ResponseWriter, _ *http.Request) {
-		name := "outages_" + time.Now().Format("2006-01-02_15-04") + ".csv"
-		w.Header().Set("Content-Type", "text/csv; charset=utf-8")
-		w.Header().Set("Content-Disposition", `attachment; filename="`+name+`"`)
-		// An error here means the browser went away; the response has started, so there is nothing to report to.
-		_ = mon.WriteAllCSV(w)
-	})
-
 	mux.HandleFunc("POST /api/config", fromDashboard(func(w http.ResponseWriter, r *http.Request) {
 		var cfg monitor.Config
 		if err := json.NewDecoder(r.Body).Decode(&cfg); err != nil {

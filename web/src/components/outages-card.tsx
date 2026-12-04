@@ -1,12 +1,8 @@
-import { DownloadIcon } from "lucide-react"
-
 import { cn } from "@/lib/utils"
 import { fmtDateTime, fmtDur, outageIP } from "@/lib/format"
 import type { State } from "@/lib/api"
-import { Button } from "@/components/ui/button"
 import {
   Card,
-  CardAction,
   CardContent,
   CardFooter,
   CardHeader,
@@ -44,17 +40,6 @@ export function OutagesCard({ state }: { state: State }) {
     <Card>
       <CardHeader>
         <CardTitle>Outages</CardTitle>
-        <CardAction>
-          <Button
-            variant="outline"
-            size="sm"
-            nativeButton={false}
-            render={<a href="/api/outages.csv" />}
-          >
-            <DownloadIcon data-icon="inline-start" />
-            Download CSV (Excel)
-          </Button>
-        </CardAction>
       </CardHeader>
       <CardContent>
         <Table className="tabular-nums">
@@ -101,7 +86,7 @@ export function OutagesCard({ state }: { state: State }) {
         <Pager {...pager} />
       </CardContent>
       <CardFooter className="text-xs break-all text-muted-foreground">
-        Saved automatically to: {state.csvPath} · event log: {state.logPath}
+        Saved automatically to: {state.logPath}
       </CardFooter>
     </Card>
   )

@@ -48,7 +48,6 @@ type State struct {
 	History       []Bucket     `json:"history"` // summaries, for longer windows
 	Outages       []OutageJSON `json:"outages"`
 	Events        []EventJSON  `json:"events"`
-	CSVPath       string       `json:"csvPath"`
 	LogPath       string       `json:"logPath"`
 }
 
@@ -75,7 +74,7 @@ func (m *Monitor) State(window time.Duration) State {
 		Now: now.UnixMilli(), Running: m.running, Config: m.cfg,
 		LastRTT: m.lastRTT, LastErr: m.lastErr, Sent: m.sent, Lost: m.lost,
 		MinRTT: m.rttMin, MaxRTT: m.rttMax, OutageCount: m.outagesForTarget,
-		CSVPath: m.csvPath, LogPath: m.logPath,
+		LogPath: m.logPath,
 	}
 	switch {
 	case !m.running:
@@ -134,4 +133,15 @@ func (m *Monitor) State(window time.Duration) State {
 		s.Events = append(s.Events, EventJSON{T: e.T.UnixMilli(), Level: e.Level, Msg: e.Msg})
 	}
 	return s
+}
+
+// ipChanged is "yes" or "no" when both IPs are known, otherwise empty.
+func ipChanged(o *Outage) string {
+	if o.IPBefore == "" || o.IPAfter == "" || o.IPPending {
+		return ""
+	}
+	if o.IPBefore != o.IPAfter {
+		return "yes"
+	}
+	return "no"
 }

@@ -64,13 +64,12 @@ func TestOutageStartsAndEnds(t *testing.T) {
 	if st.Status != "up" || st.Lost != 3 {
 		t.Fatalf("want status up with 3 lost, got %s / %d", st.Status, st.Lost)
 	}
-	csv, err := os.ReadFile(m.csvPath)
-	if err != nil {
-		t.Fatal(err)
+	if o.Reason != "Request timed out" {
+		t.Fatalf("reason %q, want %q", o.Reason, "Request timed out")
 	}
-	lines := strings.Split(strings.TrimSpace(string(csv)), "\n")
-	if len(lines) != 2 || !strings.Contains(lines[1], ";3;Request timed out;") {
-		t.Fatalf("unexpected CSV:\n%s", csv)
+	log, _ := os.ReadFile(m.LogPath())
+	if !strings.Contains(string(log), "OUTAGE STARTED") || !strings.Contains(string(log), "OUTAGE ENDED - 10.0.0.1 was down for") {
+		t.Fatalf("outage missing from the event log:\n%s", log)
 	}
 }
 
@@ -82,7 +81,7 @@ func TestThresholdIgnoresSingleLoss(t *testing.T) {
 	}
 }
 
-func TestOutageCSVHasExternalIPs(t *testing.T) {
+func TestOutageHasExternalIPs(t *testing.T) {
 	cfg := Config{Target: "10.0.0.1", IntervalMs: 100, TimeoutMs: 100, FailThreshold: 1}
 	m, err := New(cfg, &scriptPinger{}, Options{LogDir: t.TempDir(), TrackIP: true})
 	if err != nil {
@@ -94,9 +93,6 @@ func TestOutageCSVHasExternalIPs(t *testing.T) {
 	start := time.Now()
 	m.record(cfg, start, 0, errors.New("request timed out"))       // outage starts, IP before = .10
 	m.record(cfg, start.Add(time.Second), 5*time.Millisecond, nil) // outage ends
-	if _, err := os.Stat(m.csvPath); err == nil {
-		t.Fatal("row written before the IP check finished")
-	}
 	if st := m.State(time.Hour); !st.Outages[0].IPPending {
 		t.Fatal("outage should be waiting for the IP check")
 	}
@@ -104,24 +100,19 @@ func TestOutageCSVHasExternalIPs(t *testing.T) {
 	// A check that started before the outage ended is ignored. Use a time clearly
 	// before the end: Windows' clock is too coarse to tell start and end apart.
 	m.IPChecked(start.Add(-time.Second), "203.0.113.10", true)
-	if _, err := os.Stat(m.csvPath); err == nil {
+	if st := m.State(time.Hour); !st.Outages[0].IPPending {
 		t.Fatal("an IP check that started during the outage was used")
 	}
 
 	m.IPChecked(time.Now(), "198.51.100.7", true)
 
-	csv, err := os.ReadFile(m.csvPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	lines := strings.Split(strings.TrimSpace(string(csv)), "\n")
-	if !strings.HasSuffix(lines[0], ";ExternalIPBefore;ExternalIPAfter;ExternalIPChanged") ||
-		!strings.HasSuffix(lines[1], ";203.0.113.10;198.51.100.7;yes") {
-		t.Fatalf("unexpected CSV:\n%s", csv)
+	o := m.State(time.Hour).Outages[0]
+	if o.IPPending || o.IPBefore != "203.0.113.10" || o.IPAfter != "198.51.100.7" || o.IPChanged != "yes" {
+		t.Fatalf("want IP 203.0.113.10 -> 198.51.100.7 (changed), got %+v", o)
 	}
 }
 
-func TestPendingIPSavedOnStop(t *testing.T) {
+func TestPendingIPFilledOnStop(t *testing.T) {
 	cfg := Config{Target: "10.0.0.1", IntervalMs: 100, TimeoutMs: 100, FailThreshold: 1}
 	m, err := New(cfg, &scriptPinger{after: true}, Options{LogDir: t.TempDir(), TrackIP: true})
 	if err != nil {
@@ -132,18 +123,39 @@ func TestPendingIPSavedOnStop(t *testing.T) {
 	m.Start()
 	m.record(cfg, time.Now(), 0, errors.New("request timed out"))
 	m.record(cfg, time.Now(), 5*time.Millisecond, nil)
-	m.Stop("stopped") // no IP check came: must still be saved
-	csv, _ := os.ReadFile(m.csvPath)
-	if !strings.Contains(string(csv), ";203.0.113.10;203.0.113.10;no") {
-		t.Fatalf("pending outage not saved on stop:\n%s", csv)
+	m.Stop("stopped") // no IP check came: use the last known IP
+	if o := m.State(time.Hour).Outages[0]; o.IPPending || o.IPAfter != "203.0.113.10" || o.IPChanged != "no" {
+		t.Fatalf("pending outage got no IP after stop: %+v", o)
 	}
 }
 
-func TestOngoingOutageSavedOnStop(t *testing.T) {
+func TestOngoingOutageClosedOnStop(t *testing.T) {
 	m, _ := run(t, 1, false, []bool{true})
-	csv, _ := os.ReadFile(filepath.Clean(m.csvPath))
-	if !strings.Contains(string(csv), ";stopped") {
-		t.Fatalf("ongoing outage not saved on stop:\n%s", csv)
+	if o := m.State(time.Hour).Outages[0]; o.Ongoing || o.Note != "stopped" {
+		t.Fatalf("ongoing outage not closed on stop: %+v", o)
+	}
+}
+
+func TestRestartAddsToTheSameLog(t *testing.T) {
+	dir := t.TempDir()
+	cfg := Config{Target: "10.0.0.1", IntervalMs: 100, TimeoutMs: 100, FailThreshold: 1}
+	for range 2 {
+		m, err := New(cfg, &scriptPinger{}, Options{LogDir: dir})
+		if err != nil {
+			t.Fatal(err)
+		}
+		m.Event("info", "run done")
+		if err := m.Close(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	entries, _ := os.ReadDir(dir)
+	if len(entries) != 1 || entries[0].Name() != "events.log" {
+		t.Fatalf("want only events.log, got %v", entries)
+	}
+	log, _ := os.ReadFile(filepath.Join(dir, "events.log"))
+	if strings.Count(string(log), "run done") != 2 || !strings.Contains(string(log), "\n\n") {
+		t.Fatalf("want both runs in events.log, split by a blank line:\n%s", log)
 	}
 }
 
