@@ -1,14 +1,22 @@
 # Downtimer
 
-**Find out when your internet drops, and for how long.**
+**Find out whether your public IP address changes every day, and how long your
+connection is down when it does.**
 
-Downtimer keeps checking whether your connection works, every second. When it
-stops working, Downtimer notes when it went down, when it came back and how long
-it was gone. You get a live overview in your browser, and everything is saved in
-a plain text file, for example to show your internet provider.
+Many mobile internet connections, such as 4G/5G fixed wireless access (FWA)
+and mobile routers, are disconnected by the provider about once every 24 hours.
+The connection comes back after a moment, usually with a new public IP address
+(the address the internet sees your connection as). You rarely notice it, but
+video calls, games, downloads and VPNs drop.
 
-It also keeps an eye on your public IP address (the address the internet sees
-your connection as) and notes every time it changes.
+Downtimer shows exactly when that happens. It checks your connection every
+second, and for every outage it notes when it started, when it ended, how long
+it lasted, and whether your public IP address changed. You get a live overview
+in your browser, and everything is saved in a plain text file, for example to
+show your internet provider.
+
+It works just as well on any other connection (fiber, cable, DSL) to find out
+when, and for how long, your internet drops.
 
 - Works on Windows, Mac and Linux
 - No installation and no administrator rights needed
@@ -17,8 +25,8 @@ your connection as) and notes every time it changes.
 
 ## Made for one job, on your own computer
 
-Downtimer is a purpose-built tool with one job: checking how stable your
-connection is and noting when your public (WAN) IP address changes. It is not a
+Downtimer is a purpose-built tool with one job: timing how long your connection
+is down and noting when your public (WAN) IP address changes. It is not a
 general network monitoring system.
 
 The dashboard is meant for local access. Normally it is reachable only from the
@@ -95,6 +103,37 @@ browser tab whenever you like; monitoring carries on, and you can open the
 address again later to look at the results.
 
 To stop, click **Quit app** in the dashboard, or close the app's window.
+
+## Testing for a daily reconnect
+
+To see whether your provider disconnects you every day and how long that takes:
+
+1. **Leave Downtimer running for at least 24 hours**, better 48 or more. That
+   way you can see whether the reconnect comes at the same time each day.
+2. **Keep the computer awake and plugged in.** If it goes to sleep, Downtimer
+   stops checking, and waking up can look like an outage. Turn off sleep in
+   your power settings for as long as the test runs (the screen may turn off).
+3. **Connect the computer to the router with a cable if you can.** Then Wi-Fi
+   hiccups don't show up as outages.
+4. **Leave the settings as they are.** Checking once a second and counting a
+   single missed reply as an outage catches even short reconnects of a few
+   seconds.
+
+Then look at the **Outages** list in the dashboard. The **External IP** column
+shows the address before and after each outage, with **(changed)** when the
+provider gave you a new one. A daily reconnect looks like one outage of a few
+seconds to a minute or two, about 24 hours apart, each time with a changed IP
+address. Downtimer checks the IP address right after every outage, so the
+column fills in a few seconds after the connection is back.
+
+Everything is also in `events.log` (see
+[Your results are saved automatically](#your-results-are-saved-automatically)),
+so you can close the dashboard and look again later.
+
+> Many mobile providers share public IP addresses between customers (carrier-grade
+> NAT, or CGNAT). The address Downtimer shows is then the shared one, and it can
+> occasionally change without an outage. A change at the same moment as an
+> outage is the reconnect you're looking for.
 
 ## Reading the dashboard
 
