@@ -9,10 +9,17 @@
     />
     <title>Downtimer</title>
     <script>
-      // Follow the system light/dark setting before the first paint.
+      // Apply the saved light/dark choice, or else the system setting, before
+      // the first paint (see src/lib/theme.ts).
+      let theme = null
+      try {
+        theme = localStorage.getItem("downtimer-theme")
+      } catch {}
       document.documentElement.classList.toggle(
         "dark",
-        matchMedia("(prefers-color-scheme: dark)").matches
+        theme === "dark" ||
+          (theme !== "light" &&
+            matchMedia("(prefers-color-scheme: dark)").matches)
       )
     </script>
   </head>

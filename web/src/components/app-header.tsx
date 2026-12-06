@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/alert-dialog"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { ThemeToggle } from "@/components/theme-toggle"
 
 const labels: Record<Status, string> = {
   up: "Online",
@@ -70,6 +71,7 @@ export function AppHeader({
         {label}
       </Badge>
       <div className="ml-auto flex gap-2">
+        <ThemeToggle />
         <AlertDialog open={quitOpen} onOpenChange={setQuitOpen}>
           <AlertDialogTrigger
             render={
