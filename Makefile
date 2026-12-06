@@ -11,19 +11,19 @@ help: ## Show this help
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-10s %s\n", $$1, $$2}'
 
 dev: ## Run the app with a hot-reloading dashboard at http://localhost:5173; logs go to ./logs
-	pnpm --dir web install --frozen-lockfile
+	cd web && pnpm install --frozen-lockfile
 	go build -o dist/dev/downtimer .
 	@# The app runs in the background, Vite in front; Ctrl+C stops both.
 	@dist/dev/downtimer -logdir logs -port $(PORT) -no-browser $(ARGS) & app=$$!; \
 	trap 'kill $$app 2>/dev/null; wait $$app' EXIT INT TERM; \
-	DOWNTIMER_PORT=$(PORT) pnpm --dir web dev $(OPEN)
+	cd web && DOWNTIMER_PORT=$(PORT) pnpm dev $(OPEN)
 
 run: web ## Build the dashboard into the app and run it like a release (http://localhost:8080)
 	go run . -logdir logs -port $(PORT) $(ARGS)
 
 web: ## Build the dashboard (web/) into internal/server/dist; needs Node and pnpm
-	pnpm --dir web install --frozen-lockfile
-	pnpm --dir web build
+	cd web && pnpm install --frozen-lockfile
+	cd web && pnpm build
 
 test: ## Run the tests with the race detector
 	go test -race ./...
